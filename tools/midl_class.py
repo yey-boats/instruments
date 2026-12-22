@@ -33,6 +33,10 @@ BOARD_CLASS = {
     # class (4 tiles / depth 2), the closest fit. Interim until midl#21
     # (round-240 class): the manifest then advertises 360x360 for a 240 panel.
     "WAVESHARE_TOUCH_LCD_1_28": "round-360",
+    # 400x300 four-colour e-paper: no 4:3 class yet. Interim: the landscape
+    # class (records solve against the real 400x300 panel); a dedicated
+    # e-paper class is tracked in midl.
+    "ZECTRIX_NOTE4C": "landscape-800x480",
     "NATIVE_FAKE": "square-480",                  # host tests
 }
 

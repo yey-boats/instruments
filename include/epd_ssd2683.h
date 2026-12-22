@@ -1,0 +1,67 @@
+#pragma once
+
+// SSD2683 four-colour e-paper as an Arduino_GFX target (ZECTRIX NOTE4C,
+// instruments#95). LVGL flushes RGB565 tiles into draw16bitRGBBitmap as on
+// every other board; this class quantizes them into a 2 bpp PSRAM frame
+// (epd_pack.h) and a core-0 task pushes that frame to the panel when the
+// refresh policy says so. The panel needs 10-20 s per full refresh, so the
+// UI never waits on it.
+
+#if defined(BOARD_ID_ZECTRIX_NOTE4C)
+
+#include <Arduino_GFX_Library.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include <freertos/task.h>
+#include <driver/spi_master.h>
+
+#include "epd_pack.h"
+
+class Yey_SSD2683 : public Arduino_GFX {
+  public:
+    Yey_SSD2683(int16_t w, int16_t h);
+
+    bool begin(int32_t speed = GFX_NOT_DEFINED) override;
+    void writePixelPreclipped(int16_t x, int16_t y, uint16_t color) override;
+    void writeFillRectPreclipped(int16_t x, int16_t y, int16_t w, int16_t h,
+                                 uint16_t color) override;
+    void draw16bitRGBBitmap(int16_t x, int16_t y, uint16_t *bitmap, int16_t w, int16_t h) override;
+
+    // Refresh soon (screen change, button): settles, then pushes ahead of
+    // the glance interval.
+    void request_urgent();
+    // Show the four-bar colour check (black, white, red, yellow) until the
+    // next urgent request.
+    void show_test_pattern();
+
+    void set_interval_s(uint32_t s);
+    uint32_t interval_s() const { return policy_.interval_ms / 1000; }
+    uint32_t pushes() const { return pushes_; }
+    uint32_t last_refresh_ms() const { return last_refresh_ms_; }
+    bool busy() const { return refreshing_; }
+
+  private:
+    static void task_entry(void *arg);
+    void task_loop();
+    void push(const uint8_t *frame);
+    void panel_init();
+    void wait_busy(uint32_t timeout_ms);
+    void cmd(uint8_t c);
+    void data(uint8_t d);
+    void data_buf(const uint8_t *buf, size_t len);
+
+    epd::Policy policy_;
+    epd::State state_;
+    uint8_t *frame_ = nullptr;  // live, written by the UI task
+    uint8_t *shown_ = nullptr;  // what the panel shows
+    uint8_t *tx_ = nullptr;     // snapshot being sent
+    SemaphoreHandle_t mtx_ = nullptr;
+    TaskHandle_t task_ = nullptr;
+    spi_device_handle_t spi_ = nullptr;
+    volatile bool refreshing_ = false;
+    volatile bool test_hold_ = false;
+    uint32_t pushes_ = 0;
+    uint32_t last_refresh_ms_ = 0;
+};
+
+#endif  // BOARD_ID_ZECTRIX_NOTE4C

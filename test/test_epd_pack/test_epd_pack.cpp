@@ -1,0 +1,141 @@
+// Host tests for the four-colour e-paper helpers (include/epd_pack.h):
+// RGB565 -> ink quantization, SSD2683 2 bpp packing, and the refresh policy
+// that keeps a 5 Hz UI from driving a 10-20 s full-refresh panel.
+
+#include <unity.h>
+#include <string.h>
+
+#include "epd_pack.h"
+
+using epd::Ink;
+
+void setUp(void) {
+}
+void tearDown(void) {
+}
+
+static uint16_t rgb(int r, int g, int b) {
+    return (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+}
+
+static void test_quantize_neutrals() {
+    TEST_ASSERT_EQUAL(Ink::Black, epd::quantize_rgb565(rgb(0, 0, 0)));
+    TEST_ASSERT_EQUAL(Ink::White, epd::quantize_rgb565(rgb(255, 255, 255)));
+    TEST_ASSERT_EQUAL(Ink::Black, epd::quantize_rgb565(rgb(90, 90, 90)));     // AA edge, dark
+    TEST_ASSERT_EQUAL(Ink::White, epd::quantize_rgb565(rgb(200, 200, 200)));  // AA edge, light
+}
+
+static void test_quantize_warm_colours_get_their_inks() {
+    TEST_ASSERT_EQUAL(Ink::Red, epd::quantize_rgb565(rgb(255, 0, 0)));
+    TEST_ASSERT_EQUAL(Ink::Red, epd::quantize_rgb565(rgb(220, 40, 40)));
+    TEST_ASSERT_EQUAL(Ink::Yellow, epd::quantize_rgb565(rgb(255, 255, 0)));
+    TEST_ASSERT_EQUAL(Ink::Yellow, epd::quantize_rgb565(rgb(255, 170, 0)));  // amber
+}
+
+static void test_quantize_cool_colours_fall_to_ink_or_paper() {
+    TEST_ASSERT_EQUAL(Ink::Black, epd::quantize_rgb565(rgb(0, 0, 200)));      // dark blue
+    TEST_ASSERT_EQUAL(Ink::Black, epd::quantize_rgb565(rgb(0, 120, 0)));      // dark green
+    TEST_ASSERT_EQUAL(Ink::White, epd::quantize_rgb565(rgb(150, 220, 255)));  // pale sky
+}
+
+static void test_pack_layout_msb_first() {
+    uint8_t row[2];
+    memset(row, epd::solid_byte(Ink::White), sizeof row);
+    TEST_ASSERT_EQUAL_HEX8(0x55, row[0]);
+    epd::set_px(row, 8, 0, 0, Ink::Black);   // bits 7..6
+    epd::set_px(row, 8, 1, 0, Ink::Red);     // bits 5..4
+    epd::set_px(row, 8, 3, 0, Ink::Yellow);  // bits 1..0
+    TEST_ASSERT_EQUAL_HEX8(0x36, row[0]);    // 00 11 01 10
+    TEST_ASSERT_EQUAL_HEX8(0x55, row[1]);
+    TEST_ASSERT_EQUAL(Ink::Red, epd::get_px(row, 8, 1, 0));
+    TEST_ASSERT_EQUAL(Ink::White, epd::get_px(row, 8, 2, 0));
+}
+
+static void test_frame_size_400x300() {
+    TEST_ASSERT_EQUAL_UINT32(100, epd::row_bytes(400));
+    TEST_ASSERT_EQUAL_UINT32(30000, epd::frame_bytes(400, 300));
+}
+
+static void test_blit_and_pattern() {
+    static uint8_t f[epd::frame_bytes(8, 2)];
+    memset(f, epd::solid_byte(Ink::White), sizeof f);
+    const uint16_t src[2] = {rgb(0, 0, 0), rgb(255, 0, 0)};
+    epd::blit_rgb565(f, 8, 6, 1, src, 2, 1);
+    TEST_ASSERT_EQUAL(Ink::Black, epd::get_px(f, 8, 6, 1));
+    TEST_ASSERT_EQUAL(Ink::Red, epd::get_px(f, 8, 7, 1));
+    TEST_ASSERT_EQUAL(Ink::White, epd::get_px(f, 8, 5, 1));
+
+    static uint8_t t[epd::frame_bytes(400, 2)];
+    epd::test_pattern(t, 400, 2);
+    TEST_ASSERT_EQUAL(Ink::Black, epd::get_px(t, 400, 0, 0));
+    TEST_ASSERT_EQUAL(Ink::White, epd::get_px(t, 400, 100, 1));
+    TEST_ASSERT_EQUAL(Ink::Red, epd::get_px(t, 400, 250, 0));
+    TEST_ASSERT_EQUAL(Ink::Yellow, epd::get_px(t, 400, 399, 1));
+}
+
+static void test_policy_unchanged_never_pushes() {
+    epd::Policy p;
+    epd::State s;
+    s.urgent = true;
+    TEST_ASSERT_FALSE(epd::decide(p, s, 100000, false));
+}
+
+static void test_policy_boot_frame_settles() {
+    epd::Policy p;
+    epd::State s;
+    s.urgent = true;
+    s.urgent_since_ms = 1000;
+    s.last_write_ms = 1200;
+    TEST_ASSERT_FALSE(epd::decide(p, s, 1300, true));  // still drawing
+    TEST_ASSERT_TRUE(epd::decide(p, s, 1700, true));   // quiet for 500 ms
+}
+
+static void test_policy_live_values_wait_for_interval() {
+    epd::Policy p;  // 60 s
+    epd::State s;
+    s.pushed_once = true;
+    s.last_push_end_ms = 10000;
+    s.last_write_ms = 10000;
+    TEST_ASSERT_FALSE(epd::decide(p, s, 30000, true));
+    TEST_ASSERT_FALSE(epd::decide(p, s, 69999, true));
+    TEST_ASSERT_TRUE(epd::decide(p, s, 70000, true));
+}
+
+static void test_policy_urgent_respects_gap_then_cap() {
+    epd::Policy p;
+    epd::State s;
+    s.pushed_once = true;
+    s.last_push_end_ms = 5000;
+    s.urgent = true;
+    s.urgent_since_ms = 5500;
+    s.last_write_ms = 5500;
+    TEST_ASSERT_FALSE(epd::decide(p, s, 6000, true));  // inside min_gap
+    s.last_write_ms = 8200;                            // UI keeps writing at 5 Hz
+    TEST_ASSERT_FALSE(epd::decide(p, s, 8300, true));
+    TEST_ASSERT_TRUE(epd::decide(p, s, 8500, true));  // urgent_max (3 s) reached
+}
+
+static void test_policy_wraps_millis() {
+    epd::Policy p;
+    epd::State s;
+    s.pushed_once = true;
+    s.last_push_end_ms = 0xFFFFF000u;
+    TEST_ASSERT_FALSE(epd::decide(p, s, 0x00001000u, true));  // 8 s later
+    TEST_ASSERT_TRUE(epd::decide(p, s, 0xFFFFF000u + 60000u, true));
+}
+
+int main(int, char **) {
+    UNITY_BEGIN();
+    RUN_TEST(test_quantize_neutrals);
+    RUN_TEST(test_quantize_warm_colours_get_their_inks);
+    RUN_TEST(test_quantize_cool_colours_fall_to_ink_or_paper);
+    RUN_TEST(test_pack_layout_msb_first);
+    RUN_TEST(test_frame_size_400x300);
+    RUN_TEST(test_blit_and_pattern);
+    RUN_TEST(test_policy_unchanged_never_pushes);
+    RUN_TEST(test_policy_boot_frame_settles);
+    RUN_TEST(test_policy_live_values_wait_for_interval);
+    RUN_TEST(test_policy_urgent_respects_gap_then_cap);
+    RUN_TEST(test_policy_wraps_millis);
+    return UNITY_END();
+}

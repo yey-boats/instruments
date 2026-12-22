@@ -46,6 +46,16 @@
 #include "knob_ui.h"
 #include "knob_input.h"
 #endif
+#if defined(BOARD_ID_ZECTRIX_NOTE4C)
+#include "epd_ssd2683.h"
+namespace note4c {
+void early_init();     // src/boards/board_zectrix_note4c.cpp
+void buttons_setup();  // posts ShowScreen prev/next and Select
+}  // namespace note4c
+#endif
+#ifndef YEYBOATS_DEFAULT_THEME
+#define YEYBOATS_DEFAULT_THEME "night"
+#endif
 
 #include "storage.h"
 #include "midl_render.h"
@@ -75,6 +85,13 @@ static Arduino_GFX *gfx =
 // virtual), so the render path stays board-agnostic.
 static Arduino_DataBus *bus = new Arduino_ESP32SPI(LCD_DC, LCD_CS, LCD_SCK, LCD_MOSI, LCD_MISO);
 static Arduino_GFX *gfx = new Arduino_GC9A01(bus, LCD_RST, 0 /* rotation */, true /* IPS */);
+
+#elif defined(BOARD_ID_ZECTRIX_NOTE4C)
+// ZECTRIX NOTE4C: 400x300 four-colour e-paper (SSD2683). The GFX target
+// quantizes LVGL's RGB565 tiles into a 2 bpp frame and refreshes the panel
+// from its own task on a glance schedule (include/epd_ssd2683.h).
+static Yey_SSD2683 *g_epd = new Yey_SSD2683(LCD_W, LCD_H);
+static Arduino_GFX *gfx = g_epd;
 
 #elif defined(BOARD_ID_SUNTON_8048S050) || defined(BOARD_ID_SUNTON_8048S070)
 // Sunton/Guition ESP32-8048S050 / S070: 800x480 RGB parallel TTL panel
@@ -1840,6 +1857,9 @@ extern volatile uint32_t g_last_swipe_ms;
 // ~5 KB SubscriptionSet on the loopTask stack would overflow it (CLAUDE.md
 // large-struct-on-stack trap).
 static void on_screen_change_collect_paths(const char * /*id*/, ui::CollectPathsFn collect) {
+#if defined(BOARD_ID_ZECTRIX_NOTE4C)
+    g_epd->request_urgent();  // show the new screen now, not at the next glance
+#endif
     // Trend history records only for the screen on display (midl spec
     // 2026-11-15): drop the series of the screen just left.
     ui::layouts::trend_screen_changed();
@@ -2221,6 +2241,41 @@ static bool handleMainCommand(const String &line) {
         net::logf("usage: ctl [status] | ctl color #RRGGBB | ctl key <secret>|clear");
         return true;
     }
+#if defined(BOARD_ID_ZECTRIX_NOTE4C)
+    // E-paper refresh control. The glance interval is how often changed live
+    // values reach the panel; navigation refreshes at once.
+    if (line == "epd" || line == "epd status") {
+        net::logf("[epd] interval=%lus refreshes=%lu last=%lums busy=%s",
+                  (unsigned long)g_epd->interval_s(), (unsigned long)g_epd->pushes(),
+                  (unsigned long)g_epd->last_refresh_ms(), g_epd->busy() ? "yes" : "no");
+        return true;
+    }
+    if (line == "epd now") {
+        g_epd->request_urgent();
+        return true;
+    }
+    if (line == "epd test") {
+        g_epd->show_test_pattern();
+        net::logf("[epd] colour bars: black white red yellow (\"epd now\" to leave)");
+        return true;
+    }
+    if (line.startsWith("epd interval ")) {
+        long v = line.substring(13).toInt();
+        if (v <= 0) {
+            net::logf("usage: epd interval <seconds, >=15>");
+            return true;
+        }
+        g_epd->set_interval_s((uint32_t)v);
+        storage::Namespace p("epd", false);
+        p.put_u32("interval", g_epd->interval_s());
+        net::logf("[epd] interval=%lus", (unsigned long)g_epd->interval_s());
+        return true;
+    }
+    if (line.startsWith("epd")) {
+        net::logf("usage: epd [status] | epd now | epd test | epd interval <s>");
+        return true;
+    }
+#endif
 #if defined(BOARD_ID_WAVESHARE_KNOB_1_8)
     // Runtime encoder calibration for the Waveshare knob (counts/detent +
     // direction invert). Lets the user tune feel without reflashing once the
@@ -2336,6 +2391,9 @@ static void ui_refresh(lv_timer_t *) {
 }
 
 void setup() {
+#if defined(BOARD_ID_ZECTRIX_NOTE4C)
+    note4c::early_init();  // power latch first, or the board dies on battery
+#endif
     Serial.begin(115200);
     delay(200);
     puts("\n[boot] ESP32-4848S040 hello-touch");
@@ -2357,14 +2415,22 @@ void setup() {
         while (1)
             delay(1000);
     }
+#if defined(BOARD_ID_ZECTRIX_NOTE4C)
+    gfx->fillScreen(WHITE);
+#else
     gfx->fillScreen(BLACK);
+#endif
     printf("[gfx] panel ok: %s\n", board::display_name());
 #endif
 
     Wire.begin(TOUCH_SDA, TOUCH_SCL);
     Wire.setClock(400000);
     delay(50);
-#if defined(YEYBOATS_TOUCH_CST816S)
+#if defined(YEYBOATS_NO_TOUCH)
+    // Button-driven board: nothing to probe on this I2C bus (codec, RTC, NFC).
+    puts("[touch] none (buttons)");
+    touch_present = false;
+#elif defined(YEYBOATS_TOUCH_CST816S)
     // Round Waveshare panels: CST816S capacitive touch (addr 0x15). A
     // missing controller is non-fatal (the knob is encoder-first; the
     // 1.28" still boots and is reachable over BLE/serial).
@@ -2513,12 +2579,18 @@ void setup() {
     // Load theme + position format prefs
     {
         storage::Namespace p("ui", true);
-        String themePref = String(p.get_string("theme", "night").c_str());
+        String themePref = String(p.get_string("theme", YEYBOATS_DEFAULT_THEME).c_str());
         ui::set_pos_format((ui::PosFormat)p.get_u8("pos_fmt", (uint8_t)ui::PosFormat::DDM));
         // Apply any persisted palette directly (sun, red-night, ...), before
         // the first screen is built. "auto" / unknown render as night.
         if (!ui::use_theme(themePref.c_str())) ui::use_night();
     }
+#if defined(BOARD_ID_ZECTRIX_NOTE4C)
+    {
+        storage::Namespace p("epd", true);
+        g_epd->set_interval_s(p.get_u32("interval", 60));
+    }
+#endif
 
     // Each screen is a DETACHED screen object (parent = NULL); the screen
     // manager swaps via lv_screen_load, so only the active screen lives in
@@ -2610,6 +2682,9 @@ void setup() {
     app::setup();
 #if defined(BOARD_ID_WAVESHARE_KNOB_1_8)
     knob_input::setup();  // encoder task posts to app queue; must run after app::setup()
+#endif
+#if defined(BOARD_ID_ZECTRIX_NOTE4C)
+    note4c::buttons_setup();  // posts to the app queue; must run after app::setup()
 #endif
     screenshot::setup();
     // Load persisted UI/Alarm/SignalK config into the RAM-first config

@@ -1,0 +1,138 @@
+// ZECTRIX NOTE4C board::* implementation (instruments#95).
+// 4.2" 400x300 four-colour e-paper (SSD2683, src/epd_ssd2683.cpp), no
+// touch, three buttons, battery behind a power latch. Pin map in
+// include/board_pins_zectrix_note4c.h.
+
+#if defined(BOARD_ID_ZECTRIX_NOTE4C)
+
+#include "board.h"
+
+#include <Arduino.h>
+
+#include "app_events.h"
+
+namespace board {
+
+const char *id() {
+    return "zectrix_note4c";
+}
+const char *display_name() {
+    return "ZECTRIX NOTE4C 400x300 4-colour e-paper";
+}
+
+Geometry geometry() {
+    Geometry g{};
+    g.width_px = 400;
+    g.height_px = 300;
+    g.diagonal_tenths_in = 42;
+    g.rotation = 0;
+    g.square = false;
+    g.shape = DisplayShape::Rectangle;
+    g.layout_class = LayoutClass::LandscapeCompact;
+    g.density_class = DensityClass::Mdpi;  // 400 px / 4.2" ~= 120 ppi
+    g.usable_x = 0;
+    g.usable_y = 0;
+    g.usable_width = g.width_px;
+    g.usable_height = g.height_px;
+    return g;
+}
+
+Capabilities capabilities() {
+    Capabilities c{};
+    c.psram_required = true;
+    c.backlight = BacklightKind::None;  // reflective panel
+    c.touch = TouchKind::None;
+    c.touch_calibration = false;
+    c.beeper = false;  // ES8311 speaker lands with the audio phase
+    c.nmea2000_can = false;
+    c.sd_card = false;
+    c.display_bus = DisplayBus::Spi;
+    c.touch_interrupt = false;
+    return c;
+}
+
+// No backlight. Accept the value so brightness settings, apply_blank and the
+// OTA screen behave as on other boards.
+static uint8_t s_backlight = 255;
+bool set_backlight(uint8_t value_0_255) {
+    s_backlight = value_0_255;
+    return true;
+}
+uint8_t backlight() {
+    return s_backlight;
+}
+bool set_power(bool) {
+    return true;
+}
+
+}  // namespace board
+
+namespace note4c {
+
+// Called first thing in setup(): on battery the board turns itself off
+// unless the firmware holds PWR_HOLD high.
+void early_init() {
+    pinMode(PWR_HOLD, OUTPUT);
+    digitalWrite(PWR_HOLD, HIGH);
+    pinMode(NFC_PWR, OUTPUT);
+    digitalWrite(NFC_PWR, LOW);
+    pinMode(AUDIO_AMP, OUTPUT);
+    digitalWrite(AUDIO_AMP, LOW);
+}
+
+namespace {
+
+struct Button {
+    int pin;
+    const char *screen;  // ShowScreen argument; nullptr = Select
+    bool down;
+    uint32_t changed_ms;
+};
+
+Button s_buttons[] = {
+    {BTN_UP, "prev", false, 0},
+    {BTN_DOWN, "next", false, 0},
+    {BTN_OK, nullptr, false, 0},
+};
+
+void post(const Button &b) {
+    app::Command c;
+    if (b.screen) {
+        c.type = app::CommandType::ShowScreen;
+        strncpy(c.a, b.screen, sizeof c.a - 1);
+    } else {
+        c.type = app::CommandType::Select;
+    }
+    app::post(c, 0);
+}
+
+void button_task(void *) {
+    for (;;) {
+        const uint32_t now = millis();
+        for (Button &b : s_buttons) {
+            const bool down = digitalRead(b.pin) == LOW;
+            if (down == b.down || now - b.changed_ms < 30) continue;  // 30 ms debounce
+            b.down = down;
+            b.changed_ms = now;
+            if (down) post(b);
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+}
+
+}  // namespace
+
+void buttons_setup() {
+    for (Button &b : s_buttons) {
+        pinMode(b.pin, INPUT_PULLUP);
+        // DOWN is also the power key: it is usually still held when the
+        // firmware starts, so treat the boot state as "already down".
+        b.down = digitalRead(b.pin) == LOW;
+        b.changed_ms = millis();
+    }
+    xTaskCreatePinnedToCore(button_task, "buttons", 3072, nullptr, 1, nullptr, 0);
+}
+
+}  // namespace note4c
+
+#endif  // BOARD_ID_ZECTRIX_NOTE4C
