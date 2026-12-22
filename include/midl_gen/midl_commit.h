@@ -8,7 +8,7 @@
 
 // clang-format off
 namespace midl_gen {
-inline constexpr const char *MIDL_COMMIT = "ccecc52e4dae67590b2f2552f4f9c3d6cd2a6547";
-inline constexpr const char *MIDL_COMMIT_SHORT = "ccecc52";
+inline constexpr const char *MIDL_COMMIT = "3dcaca0dcc22b2f6bd95a5a0b34c1d9bd3ff365a";
+inline constexpr const char *MIDL_COMMIT_SHORT = "3dcaca0";
 }  // namespace midl_gen
 // clang-format on
