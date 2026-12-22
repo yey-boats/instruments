@@ -67,7 +67,7 @@ bool decide(const Policy &p, const State &s, uint32_t now_ms, bool changed) {
     // screen change. Without a first push there is no interval to wait out.
     if (!s.pushed_once && !s.urgent) return true;
     if (s.urgent) {
-        if (elapsed(now_ms, s.last_write_ms, p.settle_ms)) return true;
+        if (s.written_since_urgent && elapsed(now_ms, s.last_write_ms, p.settle_ms)) return true;
         if (elapsed(now_ms, s.urgent_since_ms, p.urgent_max_ms)) return true;
         return false;
     }

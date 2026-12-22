@@ -89,6 +89,7 @@ static void test_policy_boot_frame_settles() {
     s.urgent = true;
     s.urgent_since_ms = 1000;
     s.last_write_ms = 1200;
+    s.written_since_urgent = true;
     TEST_ASSERT_FALSE(epd::decide(p, s, 1300, true));  // still drawing
     TEST_ASSERT_TRUE(epd::decide(p, s, 1700, true));   // quiet for 500 ms
 }
@@ -112,6 +113,7 @@ static void test_policy_urgent_respects_gap_then_cap() {
     s.urgent = true;
     s.urgent_since_ms = 5500;
     s.last_write_ms = 5500;
+    s.written_since_urgent = true;
     TEST_ASSERT_FALSE(epd::decide(p, s, 6000, true));  // inside min_gap
     s.last_write_ms = 8200;                            // UI keeps writing at 5 Hz
     TEST_ASSERT_FALSE(epd::decide(p, s, 8300, true));
@@ -127,6 +129,25 @@ static void test_policy_wraps_millis() {
     TEST_ASSERT_TRUE(epd::decide(p, s, 0xFFFFF000u + 60000u, true));
 }
 
+// Navigation requests a refresh before the new screen is drawn: an old,
+// quiet frame must not go out; the new screen's first write arms the settle.
+static void test_policy_urgent_waits_for_new_screen_pixels() {
+    epd::Policy p;
+    epd::State s;
+    s.pushed_once = true;
+    s.last_push_end_ms = 1000;
+    s.last_write_ms = 2000;  // previous screen, long quiet
+    s.urgent = true;
+    s.urgent_since_ms = 50000;
+    TEST_ASSERT_FALSE(epd::decide(p, s, 50500, true));  // nothing drawn yet
+    s.written_since_urgent = true;
+    s.last_write_ms = 50600;
+    TEST_ASSERT_FALSE(epd::decide(p, s, 50800, true));  // still drawing
+    TEST_ASSERT_TRUE(epd::decide(p, s, 51100, true));   // settled
+    s.written_since_urgent = false;
+    TEST_ASSERT_TRUE(epd::decide(p, s, 53000, true));  // cap: never stuck
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_quantize_neutrals);
@@ -140,5 +161,6 @@ int main(int, char **) {
     RUN_TEST(test_policy_live_values_wait_for_interval);
     RUN_TEST(test_policy_urgent_respects_gap_then_cap);
     RUN_TEST(test_policy_wraps_millis);
+    RUN_TEST(test_policy_urgent_waits_for_new_screen_pixels);
     return UNITY_END();
 }

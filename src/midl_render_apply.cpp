@@ -29,10 +29,11 @@
 
 #include "midl_render.h"
 
-#include "board_pins.h"  // LCD_W/LCD_H: layouts solve against the real panel
-#include "midl_solve.h"  // midl::solve_screen, PlacementSet, SolveStatus, SOLVE_OK
-#include "ui_layouts.h"  // ui::layouts::create_freeform, update_freeform, ScreenVariantSpec, Rect
-#include "ui_screens.h"  // ui::Screen, register_screen, replace_screen, MAX_SCREENS
+#include "midl_limits.h"  // midl_gen::CLASS_ID: this build's display class
+#include "board_pins.h"   // LCD_W/LCD_H: layouts solve against the real panel
+#include "midl_solve.h"   // midl::solve_screen, PlacementSet, SolveStatus, SOLVE_OK
+#include "ui_layouts.h"   // ui::layouts::create_freeform, update_freeform, ScreenVariantSpec, Rect
+#include "ui_screens.h"   // ui::Screen, register_screen, replace_screen, MAX_SCREENS
 #include "midl_validate.h"         // MAX_SCREENS admitted by POST /api/midl/config
 #include "signalk.h"               // boat::current_view, boat::View, sk::dynamicStore
 #include "widget_data_resolver.h"  // widget_data::resolve_numeric (dynamic-path fallback)
@@ -211,8 +212,8 @@ static bool build_screen_into(JsonVariantConst screen_obj, const char *id, MidlS
 
     // --- Solve layout ---
     midl::PlacementSet placements;
-    midl::SolveStatus st =
-        midl::solve_screen(screen_obj["layout"], {0, 0, LCD_W, LCD_H}, placements);
+    midl::SolveStatus st = midl::solve_screen(midl::select_layout(screen_obj, midl_gen::CLASS_ID),
+                                              {0, 0, LCD_W, LCD_H}, placements);
     if (st != midl::SOLVE_OK) {
         net::logf("[midl-render] solve_screen failed: status=%d", (int)st);
         return false;
@@ -329,7 +330,8 @@ static size_t count_buildable_screens(JsonArrayConst screens) {
         if (usable >= MIDL_SLOTS) break;
         if (!sv.is<JsonObjectConst>()) continue;
         midl::PlacementSet placements;
-        midl::SolveStatus st = midl::solve_screen(sv["layout"], {0, 0, LCD_W, LCD_H}, placements);
+        midl::SolveStatus st = midl::solve_screen(midl::select_layout(sv, midl_gen::CLASS_ID),
+                                                  {0, 0, LCD_W, LCD_H}, placements);
         if (st == midl::SOLVE_OK && placements.count > 0) ++usable;
     }
     return usable;

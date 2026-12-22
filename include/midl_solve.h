@@ -61,4 +61,9 @@ SolveStatus solve_screen(JsonVariantConst layout, Rect area, PlacementSet &out);
 SolveStatus solve_screen(JsonVariantConst layout, Rect area, PlacementSet &out, int max_depth,
                          size_t max_tiles);
 
+// The layout a screen renders with on `class_id` (MIDL variants contract,
+// docs/midl/midl-only.md): the `layout` of the first `variants` entry whose
+// `class` matches, else the screen's base `layout`.
+JsonVariantConst select_layout(JsonVariantConst screen, const char *class_id);
+
 }  // namespace midl

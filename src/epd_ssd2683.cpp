@@ -69,6 +69,7 @@ bool Yey_SSD2683::begin(int32_t) {
 void Yey_SSD2683::writePixelPreclipped(int16_t x, int16_t y, uint16_t color) {
     epd::set_px(frame_, WIDTH, x, y, epd::quantize_rgb565(color));
     state_.last_write_ms = millis();
+    state_.written_since_urgent = true;
 }
 
 void Yey_SSD2683::writeFillRectPreclipped(int16_t x, int16_t y, int16_t w, int16_t h,
@@ -79,6 +80,7 @@ void Yey_SSD2683::writeFillRectPreclipped(int16_t x, int16_t y, int16_t w, int16
         for (int i = 0; i < w; ++i)
             epd::set_px(frame_, WIDTH, x + i, y + j, ink);
     state_.last_write_ms = millis();
+    state_.written_since_urgent = true;
     xSemaphoreGive(mtx_);
 }
 
@@ -93,11 +95,13 @@ void Yey_SSD2683::draw16bitRGBBitmap(int16_t x, int16_t y, uint16_t *bitmap, int
                                 epd::quantize_rgb565(bitmap[(size_t)j * w + i]));
             }
         state_.last_write_ms = millis();
+        state_.written_since_urgent = true;
         return;
     }
     xSemaphoreTake(mtx_, portMAX_DELAY);
     epd::blit_rgb565(frame_, WIDTH, x, y, bitmap, w, h);
     state_.last_write_ms = millis();
+    state_.written_since_urgent = true;
     xSemaphoreGive(mtx_);
 }
 
@@ -108,6 +112,7 @@ void Yey_SSD2683::request_urgent() {
         state_.urgent = true;
         state_.urgent_since_ms = millis();
     }
+    state_.written_since_urgent = false;  // wait for the new screen's pixels
     xSemaphoreGive(mtx_);
 }
 

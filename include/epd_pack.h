@@ -61,6 +61,10 @@ struct State {
     bool urgent = false;
     uint32_t urgent_since_ms = 0;
     uint32_t last_write_ms = 0;
+    // Set by any pixel write after the urgent request. A screen change is
+    // requested before LVGL draws the new screen, so "quiet since the last
+    // write" alone would push the previous screen.
+    bool written_since_urgent = false;
 };
 
 // true = start a refresh now. `changed` = frame differs from what the panel

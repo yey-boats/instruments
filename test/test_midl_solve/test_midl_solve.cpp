@@ -426,6 +426,24 @@ void test_steering_fixture_geometry() {
     TEST_ASSERT_EQUAL_INT(320, rudder->rect.y);
 }
 
+// MIDL variants contract: the class's variant layout wins, else the base.
+static void test_select_layout_picks_class_variant() {
+    JsonDocument doc;
+    deserializeJson(doc, R"({"layout":{"element":"base"},
+        "variants":[{"class":"landscape-800x480","layout":{"element":"wide"}},
+                    {"class":"landscape-400x300","layout":{"element":"small"}}]})");
+    JsonVariantConst scr = doc.as<JsonVariantConst>();
+    TEST_ASSERT_EQUAL_STRING("small",
+                             midl::select_layout(scr, "landscape-400x300")["element"] | "");
+    TEST_ASSERT_EQUAL_STRING("wide", midl::select_layout(scr, "landscape-800x480")["element"] | "");
+    TEST_ASSERT_EQUAL_STRING("base", midl::select_layout(scr, "round-360")["element"] | "");
+    TEST_ASSERT_EQUAL_STRING("base", midl::select_layout(scr, nullptr)["element"] | "");
+    JsonDocument plain;
+    deserializeJson(plain, R"({"layout":{"element":"only"}})");
+    TEST_ASSERT_EQUAL_STRING(
+        "only", midl::select_layout(plain.as<JsonVariantConst>(), "square-480")["element"] | "");
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_leaf_fills_area);
@@ -451,5 +469,6 @@ int main(int, char **) {
     RUN_TEST(test_malformed_node_rejected);
     RUN_TEST(test_weights_length_mismatch_rejected);
     RUN_TEST(test_steering_fixture_geometry);
+    RUN_TEST(test_select_layout_picks_class_variant);
     return UNITY_END();
 }
