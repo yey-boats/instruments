@@ -11,6 +11,8 @@
 #include "midl_gen/round-360/limits.h"
 #elif defined(YB_MIDL_CLASS_LANDSCAPE_800X480)
 #include "midl_gen/landscape-800x480/limits.h"
+#elif defined(YB_MIDL_CLASS_LANDSCAPE_400X300)
+#include "midl_gen/landscape-400x300/limits.h"
 #elif defined(YB_MIDL_CLASS_LANDSCAPE_1024X600)
 #include "midl_gen/landscape-1024x600/limits.h"
 #elif defined(YB_MIDL_CLASS_SQUARE_480) || !defined(ESP_PLATFORM)

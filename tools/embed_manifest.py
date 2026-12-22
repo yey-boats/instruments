@@ -5,7 +5,8 @@ Usage:
     python3 tools/embed_manifest.py            # every class (what CI checks)
     python3 tools/embed_manifest.py <class>... # just these
 
-    class: square-480, landscape-800x480, landscape-1024x600, round-360
+    class: square-480, landscape-800x480, landscape-1024x600, round-360,
+    landscape-400x300
 
 For each class writes two headers, both AUTO-GENERATED from the same
 capability JSON (midl/schemas/gen/yb-midl-capabilities.<class>.json) so they
@@ -41,7 +42,8 @@ import sys
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 
-VALID_CLASSES = ("square-480", "landscape-800x480", "landscape-1024x600", "round-360")
+VALID_CLASSES = ("square-480", "landscape-800x480", "landscape-1024x600", "round-360",
+                 "landscape-400x300")
 DELIMITER = "midljson"
 KINDS_HEADER = os.path.join(REPO_ROOT, "include", "midl_kinds.h")
 

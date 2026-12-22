@@ -7,6 +7,8 @@
 #include "midl_gen/round-360/builtin_records.h"
 #elif defined(YB_MIDL_CLASS_LANDSCAPE_800X480)
 #include "midl_gen/landscape-800x480/builtin_records.h"
+#elif defined(YB_MIDL_CLASS_LANDSCAPE_400X300)
+#include "midl_gen/landscape-400x300/builtin_records.h"
 #elif defined(YB_MIDL_CLASS_LANDSCAPE_1024X600)
 #include "midl_gen/landscape-1024x600/builtin_records.h"
 #elif defined(YB_MIDL_CLASS_SQUARE_480) || !defined(ESP_PLATFORM)
