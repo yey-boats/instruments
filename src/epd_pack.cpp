@@ -12,17 +12,18 @@ Ink quantize_rgb565(uint16_t c) {
     if (b > mx) mx = b;
     int mn = r < g ? r : g;
     if (b < mn) mn = b;
-    // Saturated warm colours carry meaning (alarm red, warning amber), so
-    // they get the panel's own inks. Everything else is ink-or-paper.
+    // Saturated warm colours carry meaning (alarm and port red, warning
+    // amber), so they get the panel's own inks. Everything else is
+    // ink-or-paper: the themes' blue hero values and green "good" values
+    // print black, because yellow ink on white is too faint for text.
     // Rec.601 luma; the midpoint split snaps antialiasing greys.
     const int y = (77 * r + 150 * g + 29 * b) >> 8;
     if (mx - mn >= 96 && r == mx && r >= 128) {
-        // Red family (red, crimson, red-orange): green well below red.
-        if (g * 100 < r * 45) return Ink::Red;
-        // Bright amber / yellow: green close to red, blue low. Dark ambers
-        // (the light themes' `warn` text, e.g. sun 0xa05a00) go to black:
-        // yellow ink on white paper is too faint to read as text.
-        if (b * 100 < g * 60 && y >= 128) return Ink::Yellow;
+        // Bright yellow (fills, highlights): green close to red, blue low.
+        if (g * 100 >= r * 80 && b * 100 < g * 60 && y >= 128) return Ink::Yellow;
+        // Red, crimson, orange and amber (the light themes' `warn` text,
+        // e.g. sun 0xa05a00, and the night themes' 0xffb84d): red ink.
+        if (b * 100 < r * 50) return Ink::Red;
     }
     return y < 128 ? Ink::Black : Ink::White;
 }

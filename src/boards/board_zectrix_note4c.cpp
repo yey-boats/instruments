@@ -125,14 +125,23 @@ void post(const Button &b) {
 }
 
 void button_task(void *) {
+    uint32_t led_off_ms = 0;
     for (;;) {
         const uint32_t now = millis();
+        if (led_off_ms && (int32_t)(now - led_off_ms) >= 0) {
+            digitalWrite(LED_STATUS, HIGH);
+            led_off_ms = 0;
+        }
         for (Button &b : s_buttons) {
             const bool down = digitalRead(b.pin) == LOW;
             if (down == b.down || now - b.changed_ms < 30) continue;  // 30 ms debounce
             b.down = down;
             b.changed_ms = now;
             if (down) {
+                // The panel takes ~16 s to show the new screen: blink the
+                // LED so the press is acknowledged at once.
+                digitalWrite(LED_STATUS, LOW);
+                led_off_ms = now + 120;
                 net::logf("[btn] %s -> %s", b.name, b.screen ? b.screen : "select");
                 post(b);
             }
@@ -144,6 +153,8 @@ void button_task(void *) {
 }  // namespace
 
 void buttons_setup() {
+    pinMode(LED_STATUS, OUTPUT);
+    digitalWrite(LED_STATUS, HIGH);  // off
     for (Button &b : s_buttons) {
         pinMode(b.pin, INPUT_PULLUP);
         // DOWN is also the power key: it is usually still held when the

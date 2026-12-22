@@ -29,9 +29,11 @@ static void test_quantize_warm_colours_get_their_inks() {
     TEST_ASSERT_EQUAL(Ink::Red, epd::quantize_rgb565(rgb(255, 0, 0)));
     TEST_ASSERT_EQUAL(Ink::Red, epd::quantize_rgb565(rgb(220, 40, 40)));
     TEST_ASSERT_EQUAL(Ink::Yellow, epd::quantize_rgb565(rgb(255, 255, 0)));
-    TEST_ASSERT_EQUAL(Ink::Yellow, epd::quantize_rgb565(rgb(255, 170, 0)));  // amber
-    // Dark amber text (sun theme `warn`) stays legible as black, not yellow.
-    TEST_ASSERT_EQUAL(Ink::Black, epd::quantize_rgb565(rgb(0xa0, 0x5a, 0x00)));
+    TEST_ASSERT_EQUAL(Ink::Yellow, epd::quantize_rgb565(rgb(255, 220, 0)));  // golden yellow
+    // Amber warnings print in red ink: legible on white, and still colour.
+    TEST_ASSERT_EQUAL(Ink::Red, epd::quantize_rgb565(rgb(255, 170, 0)));       // bright amber
+    TEST_ASSERT_EQUAL(Ink::Red, epd::quantize_rgb565(rgb(0xa0, 0x5a, 0x00)));  // sun `warn`
+    TEST_ASSERT_EQUAL(Ink::Red, epd::quantize_rgb565(rgb(0xff, 0xb8, 0x4d)));  // night `warn`
     TEST_ASSERT_EQUAL(Ink::Red, epd::quantize_rgb565(rgb(0xc0, 0x00, 0x00)));  // sun `alarm`
 }
 

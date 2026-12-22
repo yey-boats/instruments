@@ -38,6 +38,7 @@
 #define BTN_UP    39
 #define BTN_DOWN  18
 #define BTN_OK    0     // BOOT
+#define LED_STATUS 3    // green LED, active low; blinks on a button press
 
 // Battery and charger.
 #define BAT_ADC       4
