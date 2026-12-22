@@ -5,7 +5,8 @@
 // ZECTRIX NOTE4C (instruments#95)
 // ESP32-S3 N16R8 (16 MB flash, 8 MB octal PSRAM), native USB (303a:1001).
 // 4.2" 400x300 four-colour (black/white/red/yellow) e-paper, SSD2683 over
-// SPI. Full refresh only, 10-20 s per update, no touch: three buttons.
+// SPI. Full refresh only (measured 21.6 s on the bench unit, 2026-12-22;
+// colour codes and orientation camera-verified), no touch: three buttons.
 // ES8311 codec + mic + speaker, PCF8563 RTC (I2C 0x51), NFC (0x55),
 // 2000 mAh battery behind a power latch.
 //

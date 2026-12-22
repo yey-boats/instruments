@@ -11,7 +11,8 @@
 //    vendor driver: 00 black, 01 white, 10 yellow, 11 red. A 400x300 frame
 //    is 30 000 bytes.
 //  - refresh policy: a four-colour full refresh takes 10-20 s and the panel
-//    has no partial mode, so the live UI (5 Hz) cannot drive it directly.
+//    has no partial mode (21.6 s measured on the NOTE4C), so the live UI
+//    (5 Hz) cannot drive it directly.
 //    decide() turns "content changed" into at most one refresh per glance
 //    interval, plus an early refresh when the user navigates (urgent).
 
