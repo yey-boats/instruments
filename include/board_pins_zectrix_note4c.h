@@ -76,4 +76,9 @@
 // Paper-white UI by default; the dark themes render mostly black.
 #define YEYBOATS_DEFAULT_THEME "sun"
 
+// The panel shows a value for a minute or more, so screens draw the average
+// over the window (default 60 s, `epd avg <s>`), not the last sample
+// (include/view_average.h).
+#define YEYBOATS_AVERAGE_VIEW 1
+
 // clang-format on

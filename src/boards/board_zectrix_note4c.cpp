@@ -8,8 +8,10 @@
 #include "board.h"
 
 #include <Arduino.h>
+#include <driver/gpio.h>
 
 #include "app_events.h"
+#include "net.h"  // net::logf
 
 namespace board {
 
@@ -69,11 +71,26 @@ bool set_power(bool) {
 
 namespace note4c {
 
-// Called first thing in setup(): on battery the board turns itself off
-// unless the firmware holds PWR_HOLD high.
+// On battery the board runs only while PWR_HOLD (GPIO17) is high: the power
+// key starts it, the firmware must latch it before the key is released. Do
+// it as a global constructor, before app_main and the Arduino core init
+// (hundreds of ms earlier than setup()), and pad-hold the level, as the
+// vendor firmware does, so a software reset (OTA, `reboot`, panic) does not
+// drop the latch and switch the unit off mid-restart.
+static void latch_power() {
+    const gpio_num_t pin = (gpio_num_t)PWR_HOLD;
+    gpio_hold_dis(pin);
+    gpio_set_direction(pin, GPIO_MODE_OUTPUT);
+    gpio_set_level(pin, 1);
+    gpio_hold_en(pin);
+}
+__attribute__((constructor)) static void latch_power_at_start() {
+    latch_power();
+}
+
+// Called first thing in setup(): re-assert the latch (cheap, idempotent).
 void early_init() {
-    pinMode(PWR_HOLD, OUTPUT);
-    digitalWrite(PWR_HOLD, HIGH);
+    latch_power();
     pinMode(NFC_PWR, OUTPUT);
     digitalWrite(NFC_PWR, LOW);
     pinMode(AUDIO_AMP, OUTPUT);
@@ -83,6 +100,7 @@ void early_init() {
 namespace {
 
 struct Button {
+    const char *name;
     int pin;
     const char *screen;  // ShowScreen argument; nullptr = Select
     bool down;
@@ -90,9 +108,9 @@ struct Button {
 };
 
 Button s_buttons[] = {
-    {BTN_UP, "prev", false, 0},
-    {BTN_DOWN, "next", false, 0},
-    {BTN_OK, nullptr, false, 0},
+    {"up", BTN_UP, "prev", false, 0},
+    {"down", BTN_DOWN, "next", false, 0},
+    {"ok", BTN_OK, nullptr, false, 0},
 };
 
 void post(const Button &b) {
@@ -114,7 +132,10 @@ void button_task(void *) {
             if (down == b.down || now - b.changed_ms < 30) continue;  // 30 ms debounce
             b.down = down;
             b.changed_ms = now;
-            if (down) post(b);
+            if (down) {
+                net::logf("[btn] %s -> %s", b.name, b.screen ? b.screen : "select");
+                post(b);
+            }
         }
         vTaskDelay(pdMS_TO_TICKS(20));
     }

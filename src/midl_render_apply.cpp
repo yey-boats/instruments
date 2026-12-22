@@ -35,6 +35,7 @@
 #include "ui_layouts.h"   // ui::layouts::create_freeform, update_freeform, ScreenVariantSpec, Rect
 #include "ui_screens.h"   // ui::Screen, register_screen, replace_screen, MAX_SCREENS
 #include "midl_validate.h"         // MAX_SCREENS admitted by POST /api/midl/config
+#include "view_average.h"          // boat::display_view
 #include "signalk.h"               // boat::current_view, boat::View, sk::dynamicStore
 #include "widget_data_resolver.h"  // widget_data::resolve_numeric (dynamic-path fallback)
 #include "net.h"                   // net::logf
@@ -165,7 +166,7 @@ template <size_t N> static void midl_refresh_n() {
     MidlScreenArena &a = s_arenas[N];
     if (!a.live || !a.root) return;
     boat::View d;
-    boat::current_view(d);
+    boat::display_view(d);  // window average on slow e-paper
     ui::layouts::update_freeform(a.root, a.spec, d);
 }
 
@@ -375,7 +376,7 @@ static MidlScreenArena *zoom_arena() {
 static void zoom_refresh() {
     if (!s_zoom_arena || !s_zoom_arena->live || !s_zoom_arena->root) return;
     boat::View d;
-    boat::current_view(d);
+    boat::display_view(d);  // window average on slow e-paper
     ui::layouts::update_freeform(s_zoom_arena->root, s_zoom_arena->spec, d);
 }
 static void zoom_collect(sk::SubscriptionSet &out) {
