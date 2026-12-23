@@ -2246,9 +2246,11 @@ static bool handleMainCommand(const String &line) {
     // E-paper refresh control. The glance interval is how often changed live
     // values reach the panel; navigation refreshes at once.
     if (line == "epd" || line == "epd status") {
-        net::logf("[epd] interval=%lus average=%ds refreshes=%lu last=%lums busy=%s",
+        net::logf("[epd] interval=%lus average=%ds sections=%s refreshes=%lu (sectional %lu) "
+                  "last=%lums busy=%s",
                   (unsigned long)g_epd->interval_s(), boat::display_average_s(),
-                  (unsigned long)g_epd->pushes(), (unsigned long)g_epd->last_refresh_ms(),
+                  g_epd->sections() ? "on" : "off", (unsigned long)g_epd->pushes(),
+                  (unsigned long)g_epd->partials(), (unsigned long)g_epd->last_refresh_ms(),
                   g_epd->busy() ? "yes" : "no");
         return true;
     }
@@ -2273,6 +2275,13 @@ static bool handleMainCommand(const String &line) {
         net::logf("[epd] interval=%lus", (unsigned long)g_epd->interval_s());
         return true;
     }
+    if (line == "epd sections on" || line == "epd sections off") {
+        g_epd->set_sections(line.endsWith("on"));
+        storage::Namespace p("epd", false);
+        p.put_u32("sections", g_epd->sections() ? 1 : 0);
+        net::logf("[epd] sections=%s", g_epd->sections() ? "on" : "off");
+        return true;
+    }
     if (line.startsWith("epd avg ")) {
         long v = line.substring(8).toInt();
         boat::set_display_average_s((int)v);
@@ -2282,7 +2291,8 @@ static bool handleMainCommand(const String &line) {
         return true;
     }
     if (line.startsWith("epd")) {
-        net::logf("usage: epd [status] | epd now | epd test | epd interval <s> | epd avg <s>");
+        net::logf("usage: epd [status] | epd now | epd test | epd interval <s> | epd avg <s> | epd "
+                  "sections on|off");
         return true;
     }
 #endif
@@ -2600,6 +2610,7 @@ void setup() {
         storage::Namespace p("epd", true);
         g_epd->set_interval_s(p.get_u32("interval", 60));
         boat::set_display_average_s((int)p.get_u32("avg", 60));
+        g_epd->set_sections(p.get_u32("sections", 1) != 0);
     }
 #endif
 

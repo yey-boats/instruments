@@ -48,6 +48,90 @@ void blit_rgb565(uint8_t *frame, int width, int x, int y, const uint16_t *src, i
     }
 }
 
+namespace {
+constexpr int kMaxGrid = 64;  // up to 1024 x 1024 px at 16 px blocks
+
+bool overlaps_or_touches(const Rect &p, const Rect &q, int gap) {
+    return p.x <= q.x + q.w + gap && q.x <= p.x + p.w + gap && p.y <= q.y + q.h + gap &&
+           q.y <= p.y + p.h + gap;
+}
+}  // namespace
+
+int changed_regions(const uint8_t *a, const uint8_t *b, int width, int height, Rect *out,
+                    int max_out) {
+    const int gw = (width + kBlockPx - 1) / kBlockPx;
+    const int gh = (height + kBlockPx - 1) / kBlockPx;
+    if (gw > kMaxGrid || gh > kMaxGrid || max_out <= 0) return max_out + 1;
+    const size_t rb = row_bytes(width);
+    const int block_bytes = kBlockPx / 4;
+    // Mark changed blocks, then grow each into a region by merging blocks
+    // and regions that touch within one block of gap.
+    Rect regs[kMaxGrid * 2];
+    int n = 0;
+    const int cap = (int)(sizeof regs / sizeof regs[0]);
+    for (int by = 0; by < gh; ++by) {
+        for (int bx = 0; bx < gw; ++bx) {
+            bool diff = false;
+            const int y1 = by * kBlockPx;
+            const int y2 = y1 + kBlockPx < height ? y1 + kBlockPx : height;
+            const size_t off = (size_t)bx * block_bytes;
+            size_t len = (size_t)block_bytes;
+            if (off + len > rb) len = rb - off;
+            for (int y = y1; y < y2 && !diff; ++y)
+                diff = memcmp(a + (size_t)y * rb + off, b + (size_t)y * rb + off, len) != 0;
+            if (!diff) continue;
+            Rect blk{bx * kBlockPx, y1, kBlockPx, kBlockPx};
+            bool merged = false;
+            for (int i = 0; i < n && !merged; ++i) {
+                if (overlaps_or_touches(regs[i], blk, kBlockPx)) {
+                    const int x2 = regs[i].x + regs[i].w > blk.x + blk.w ? regs[i].x + regs[i].w
+                                                                         : blk.x + blk.w;
+                    const int yy2 = regs[i].y + regs[i].h > blk.y + blk.h ? regs[i].y + regs[i].h
+                                                                          : blk.y + blk.h;
+                    regs[i].x = regs[i].x < blk.x ? regs[i].x : blk.x;
+                    regs[i].y = regs[i].y < blk.y ? regs[i].y : blk.y;
+                    regs[i].w = x2 - regs[i].x;
+                    regs[i].h = yy2 - regs[i].y;
+                    merged = true;
+                }
+            }
+            if (!merged) {
+                if (n == cap) return max_out + 1;
+                regs[n++] = blk;
+            }
+        }
+    }
+    // Growing a region can make it reach another one: merge until stable.
+    for (bool again = true; again;) {
+        again = false;
+        for (int i = 0; i < n && !again; ++i) {
+            for (int j = i + 1; j < n; ++j) {
+                if (!overlaps_or_touches(regs[i], regs[j], kBlockPx)) continue;
+                const int x1 = regs[i].x < regs[j].x ? regs[i].x : regs[j].x;
+                const int y1 = regs[i].y < regs[j].y ? regs[i].y : regs[j].y;
+                const int x2 = regs[i].x + regs[i].w > regs[j].x + regs[j].w
+                                   ? regs[i].x + regs[i].w
+                                   : regs[j].x + regs[j].w;
+                const int y2 = regs[i].y + regs[i].h > regs[j].y + regs[j].h
+                                   ? regs[i].y + regs[i].h
+                                   : regs[j].y + regs[j].h;
+                regs[i] = Rect{x1, y1, x2 - x1, y2 - y1};
+                regs[j] = regs[--n];
+                again = true;
+                break;
+            }
+        }
+    }
+    if (n > max_out) return max_out + 1;
+    for (int i = 0; i < n; ++i) {
+        Rect r = regs[i];
+        if (r.x + r.w > width) r.w = width - r.x;
+        if (r.y + r.h > height) r.h = height - r.y;
+        out[i] = r;
+    }
+    return n;
+}
+
 void test_pattern(uint8_t *frame, int width, int height) {
     static const Ink bars[4] = {Ink::Black, Ink::White, Ink::Red, Ink::Yellow};
     for (int y = 0; y < height; ++y) {

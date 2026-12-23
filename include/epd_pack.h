@@ -71,4 +71,20 @@ struct State {
 // shows. Wrap-safe on the 32-bit millis() counter.
 bool decide(const Policy &p, const State &s, uint32_t now_ms, bool changed);
 
+// Sectional refresh. The panel's partial window (command 0x83) redraws one
+// rectangle with the full four-colour waveform and leaves the rest still,
+// so a value update flashes only the tiles that changed.
+struct Rect {
+    int x, y, w, h;
+};
+constexpr int kBlockPx = 16;  // diff granularity; a multiple of 4 (one byte = 4 px)
+// Rectangles covering every pixel that differs between frames `a` and `b`
+// (2 bpp, `width` x `height`). Changed 16 px blocks closer than two blocks
+// join one region; overlapping regions merge. x and w are multiples of 4.
+// Returns the region count (0 = identical); when more than `max_out`
+// regions are needed it returns max_out + 1 and the caller refreshes the
+// whole panel.
+int changed_regions(const uint8_t *a, const uint8_t *b, int width, int height, Rect *out,
+                    int max_out);
+
 }  // namespace epd

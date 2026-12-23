@@ -150,6 +150,56 @@ static void test_policy_urgent_waits_for_new_screen_pixels() {
     TEST_ASSERT_TRUE(epd::decide(p, s, 53000, true));  // cap: never stuck
 }
 
+// Sectional refresh: changed pixels -> rectangles the panel redraws alone.
+static uint8_t s_fa[30000], s_fb[30000];
+static void fill_white(uint8_t *f) {
+    memset(f, 0x55, 30000);  // 01 01 01 01 = white
+}
+static void paint(uint8_t *f, int x, int y, int w, int h) {
+    for (int j = y; j < y + h; ++j)
+        for (int i = x; i < x + w; ++i)
+            epd::set_px(f, 400, i, j, Ink::Black);
+}
+
+static void test_regions_identical_is_zero() {
+    fill_white(s_fa);
+    fill_white(s_fb);
+    epd::Rect r[4];
+    TEST_ASSERT_EQUAL_INT(0, epd::changed_regions(s_fa, s_fb, 400, 300, r, 4));
+}
+
+static void test_regions_one_tile_change() {
+    fill_white(s_fa);
+    fill_white(s_fb);
+    paint(s_fb, 230, 40, 50, 30);  // a digit in the top-right tile
+    epd::Rect r[4];
+    TEST_ASSERT_EQUAL_INT(1, epd::changed_regions(s_fa, s_fb, 400, 300, r, 4));
+    TEST_ASSERT_TRUE(r[0].x <= 230 && r[0].x + r[0].w >= 280);
+    TEST_ASSERT_TRUE(r[0].y <= 40 && r[0].y + r[0].h >= 70);
+    TEST_ASSERT_EQUAL_INT(0, r[0].x % 4);
+    TEST_ASSERT_EQUAL_INT(0, r[0].w % 4);
+    TEST_ASSERT_TRUE(r[0].w * r[0].h < 400 * 300 / 4);  // stays inside its quarter
+}
+
+static void test_regions_far_apart_stay_separate_near_ones_merge() {
+    fill_white(s_fa);
+    fill_white(s_fb);
+    paint(s_fb, 20, 20, 10, 10);    // top-left
+    paint(s_fb, 40, 25, 10, 10);    // close by: same region
+    paint(s_fb, 350, 260, 10, 10);  // bottom-right: its own region
+    epd::Rect r[4];
+    TEST_ASSERT_EQUAL_INT(2, epd::changed_regions(s_fa, s_fb, 400, 300, r, 4));
+}
+
+static void test_regions_too_many_asks_for_full() {
+    fill_white(s_fa);
+    fill_white(s_fb);
+    for (int i = 0; i < 6; ++i)
+        paint(s_fb, 10 + i * 64, 10 + (i % 2) * 200, 4, 4);
+    epd::Rect r[4];
+    TEST_ASSERT_EQUAL_INT(5, epd::changed_regions(s_fa, s_fb, 400, 300, r, 4));
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_quantize_neutrals);
@@ -164,5 +214,9 @@ int main(int, char **) {
     RUN_TEST(test_policy_urgent_respects_gap_then_cap);
     RUN_TEST(test_policy_wraps_millis);
     RUN_TEST(test_policy_urgent_waits_for_new_screen_pixels);
+    RUN_TEST(test_regions_identical_is_zero);
+    RUN_TEST(test_regions_one_tile_change);
+    RUN_TEST(test_regions_far_apart_stay_separate_near_ones_merge);
+    RUN_TEST(test_regions_too_many_asks_for_full);
     return UNITY_END();
 }

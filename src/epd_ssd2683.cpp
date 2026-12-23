@@ -149,6 +149,8 @@ void Yey_SSD2683::task_loop() {
         const uint32_t now = millis();
         const bool go = epd::decide(policy_, state_, now, changed);
         if (!changed && state_.urgent) state_.urgent = false;  // nothing to show
+        // A screen change redraws everything anyway; so does the first push.
+        const bool full = state_.urgent || !state_.pushed_once || !sections_;
         if (go) {
             memcpy(tx_, frame_, n);
             state_.urgent = false;
@@ -156,8 +158,47 @@ void Yey_SSD2683::task_loop() {
         xSemaphoreGive(mtx_);
         if (!go) continue;
 
-        push(tx_);
-        memcpy(shown_, tx_, n);
+        // Value update: redraw only what changed, one rectangle at a time;
+        // the rest of the panel stays still. Most of the screen changed (or
+        // too many scattered regions): one full refresh is quicker.
+        static epd::Rect regs[kMaxRegions];
+        int nr = full ? kMaxRegions + 1
+                      : epd::changed_regions(shown_, tx_, WIDTH, HEIGHT, regs, kMaxRegions);
+        if (nr > kMaxSections && nr <= kMaxRegions) {
+            epd::Rect u = regs[0];  // one window around every changed region
+            for (int i = 1; i < nr; ++i) {
+                const int x2 =
+                    u.x + u.w > regs[i].x + regs[i].w ? u.x + u.w : regs[i].x + regs[i].w;
+                const int y2 =
+                    u.y + u.h > regs[i].y + regs[i].h ? u.y + u.h : regs[i].y + regs[i].h;
+                u.x = u.x < regs[i].x ? u.x : regs[i].x;
+                u.y = u.y < regs[i].y ? u.y : regs[i].y;
+                u.w = x2 - u.x;
+                u.h = y2 - u.y;
+            }
+            regs[0] = u;
+            nr = 1;
+        }
+        int area = 0;
+        for (int i = 0; i < nr && i <= kMaxSections; ++i)
+            area += regs[i].w * regs[i].h;
+        if (nr > kMaxSections || area * 100 > WIDTH * HEIGHT * kFullAreaPct) {
+            push(tx_);
+            memcpy(shown_, tx_, n);
+        } else {
+            const size_t rb = epd::row_bytes(WIDTH);
+            for (int i = 0; i < nr; ++i) {
+                const epd::Rect &r = regs[i];
+                push_window(tx_, r.x, r.y, r.w, r.h);
+                for (int y = r.y; y < r.y + r.h; ++y)
+                    memcpy(shown_ + (size_t)y * rb + r.x / 4, tx_ + (size_t)y * rb + r.x / 4,
+                           (size_t)r.w / 4);
+                xSemaphoreTake(mtx_, portMAX_DELAY);
+                const bool nav = state_.urgent;  // a screen change came in: stop here
+                xSemaphoreGive(mtx_);
+                if (nav) break;
+            }
+        }
         xSemaphoreTake(mtx_, portMAX_DELAY);
         state_.pushed_once = true;
         state_.last_push_end_ms = millis();
@@ -245,6 +286,62 @@ void Yey_SSD2683::push(const uint8_t *frame) {
     refreshing_ = false;
     printf("[epd] refresh #%lu took %lu ms\n", (unsigned long)pushes_,
            (unsigned long)last_refresh_ms_);
+}
+
+// Partial window, as the GDEY0420F51 (HX8717) driver in GxEPD2 does it:
+// 0x83 PTL (x start/end, y start/end, partial flag), DTM1 with only the
+// window's bytes, refresh. Outside the window the panel is not driven:
+// camera-checked on the NOTE4C, the rest of the panel stays still while
+// the window runs the full four-colour waveform (~16 s).
+void Yey_SSD2683::push_window(const uint8_t *frame, int x, int y, int w, int h) {
+    refreshing_ = true;
+    const uint32_t t0 = millis();
+    panel_init();
+    auto ptl = [&]() {
+        cmd(0x83);
+        data((uint8_t)(x >> 8));
+        data((uint8_t)x);
+        data((uint8_t)((x + w - 1) >> 8));
+        data((uint8_t)(x + w - 1));
+        data((uint8_t)(y >> 8));
+        data((uint8_t)y);
+        data((uint8_t)((y + h - 1) >> 8));
+        data((uint8_t)(y + h - 1));
+        data(0x01);
+    };
+    ptl();
+    cmd(0x10);
+    wait_busy(kBusyTimeoutMs);
+    static DRAM_ATTR uint8_t row[epd::row_bytes(LCD_W)];
+    const size_t rb = epd::row_bytes(WIDTH);
+    const size_t wb = (size_t)w / 4;
+    digitalWrite(EPD_DC, HIGH);
+    digitalWrite(EPD_CS, LOW);
+    for (int j = y; j < y + h; ++j) {
+        memcpy(row, frame + (size_t)j * rb + x / 4, wb);
+        data_buf(row, wb);
+    }
+    digitalWrite(EPD_CS, HIGH);
+    ptl();
+    cmd(0x04);
+    wait_busy(kBusyTimeoutMs);
+    vTaskDelay(pdMS_TO_TICKS(10));
+    cmd(0x12);
+    data(0x00);
+    vTaskDelay(pdMS_TO_TICKS(10));
+    wait_busy(kBusyTimeoutMs);
+    cmd(0x02);
+    data(0x00);
+    wait_busy(kBusyTimeoutMs);
+    vTaskDelay(pdMS_TO_TICKS(20));
+    cmd(0x07);
+    data(0xA5);
+    digitalWrite(EPD_PWR, LOW);
+    last_refresh_ms_ = millis() - t0;
+    pushes_++;
+    partials_++;
+    refreshing_ = false;
+    printf("[epd] partial %dx%d@%d,%d took %lu ms\n", w, h, x, y, (unsigned long)last_refresh_ms_);
 }
 
 #endif  // BOARD_ID_ZECTRIX_NOTE4C

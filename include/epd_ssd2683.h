@@ -33,6 +33,10 @@ class Yey_SSD2683 : public Arduino_GFX {
     // Show the four-bar colour check (black, white, red, yellow) until the
     // next urgent request.
     void show_test_pattern();
+    // Sectional refresh (default on): a value update redraws only the
+    // regions that changed; a screen change still redraws the whole panel.
+    void set_sections(bool on) { sections_ = on; }
+    bool sections() const { return sections_; }
 
     void set_interval_s(uint32_t s);
     uint32_t interval_s() const { return policy_.interval_ms / 1000; }
@@ -41,9 +45,15 @@ class Yey_SSD2683 : public Arduino_GFX {
     bool busy() const { return refreshing_; }
 
   private:
+    // Each region costs a full ~16 s waveform, so at most two run one after
+    // the other; more become one window around them all.
+    static constexpr int kMaxSections = 2;
+    static constexpr int kMaxRegions = 16;
+    static constexpr int kFullAreaPct = 60;  // above this, one full refresh
     static void task_entry(void *arg);
     void task_loop();
     void push(const uint8_t *frame);
+    void push_window(const uint8_t *frame, int x, int y, int w, int h);
     void panel_init();
     void wait_busy(uint32_t timeout_ms);
     void cmd(uint8_t c);
@@ -60,6 +70,11 @@ class Yey_SSD2683 : public Arduino_GFX {
     spi_device_handle_t spi_ = nullptr;
     volatile bool refreshing_ = false;
     volatile bool test_hold_ = false;
+    volatile bool sections_ = true;
+    uint32_t partials_ = 0;
+
+  public:
+    uint32_t partials() const { return partials_; }
     uint32_t pushes_ = 0;
     uint32_t last_refresh_ms_ = 0;
 };
