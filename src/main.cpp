@@ -14,6 +14,7 @@
 #include "net.h"
 #include "signalk.h"
 #include "view_average.h"
+#include "epaper_status.h"
 #ifdef RENDER_DOUBLE_BUFFER
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_rgb.h"
@@ -2707,6 +2708,7 @@ void setup() {
 #endif
 #if defined(BOARD_ID_ZECTRIX_NOTE4C)
     note4c::buttons_setup();  // posts to the app queue; must run after app::setup()
+    epaper_status::setup();   // bottom strip: links, live, battery
 #endif
     screenshot::setup();
     // Load persisted UI/Alarm/SignalK config into the RAM-first config

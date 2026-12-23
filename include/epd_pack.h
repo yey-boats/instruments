@@ -71,6 +71,15 @@ struct State {
 // shows. Wrap-safe on the 32-bit millis() counter.
 bool decide(const Policy &p, const State &s, uint32_t now_ms, bool changed);
 
+// Black-and-white NOTE4C panel (same SSD2683, 1-bit OTP). It takes the same
+// 2 bpp rows, but only white (01) stays white; every other ink prints
+// black. Its quick partial refresh takes, per pixel, (old white, new white)
+// in the two bits, and drives only the pixels that change.
+// bw_full_byte: 2 bpp ink byte -> 01 per white pixel, 00 otherwise.
+// bw_diff_byte: old + new ink bytes -> (old_white << 1 | new_white) per pixel.
+uint8_t bw_full_byte(uint8_t ink4);
+uint8_t bw_diff_byte(uint8_t old4, uint8_t new4);
+
 // Sectional refresh. The panel's partial window (command 0x83) redraws one
 // rectangle with the full four-colour waveform and leaves the rest still,
 // so a value update flashes only the tiles that changed.

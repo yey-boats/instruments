@@ -52,6 +52,17 @@ void blit_rgb565(uint8_t *frame, int width, int x, int y, const uint16_t *src, i
     }
 }
 
+uint8_t bw_full_byte(uint8_t ink4) {
+    uint8_t out = 0;
+    for (int s = 0; s < 8; s += 2)
+        if (((ink4 >> s) & 0x03) == (uint8_t)Ink::White) out |= (uint8_t)(0x01 << s);
+    return out;
+}
+
+uint8_t bw_diff_byte(uint8_t old4, uint8_t new4) {
+    return (uint8_t)((bw_full_byte(old4) << 1) | bw_full_byte(new4));
+}
+
 namespace {
 constexpr int kMaxGrid = 64;  // up to 1024 x 1024 px at 16 px blocks
 

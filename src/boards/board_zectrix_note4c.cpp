@@ -19,7 +19,11 @@ const char *id() {
     return "zectrix_note4c";
 }
 const char *display_name() {
+#if defined(YEYBOATS_EPD_BW)
+    return "ZECTRIX NOTE4C 400x300 black-and-white e-paper";
+#else
     return "ZECTRIX NOTE4C 400x300 4-colour e-paper";
+#endif
 }
 
 Geometry geometry() {

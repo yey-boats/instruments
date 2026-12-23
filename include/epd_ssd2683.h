@@ -54,6 +54,12 @@ class Yey_SSD2683 : public Arduino_GFX {
     void task_loop();
     void push(const uint8_t *frame);
     void push_window(const uint8_t *frame, int x, int y, int w, int h);
+    void turn_on_display();
+#if defined(YEYBOATS_EPD_BW)
+    void push_bw(const uint8_t *frame, const uint8_t *old, bool quick);
+    static constexpr int kBwFullEvery = 10;  // vendor: a full refresh after 10 partials
+    int bw_quick_ = 0;
+#endif
     void panel_init();
     void wait_busy(uint32_t timeout_ms);
     void cmd(uint8_t c);

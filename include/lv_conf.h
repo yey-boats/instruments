@@ -98,6 +98,9 @@
 
 // Fonts
 #define LV_FONT_MONTSERRAT_14 0
+#if defined(YEYBOATS_EPAPER)
+#define LV_FONT_MONTSERRAT_16 1  // LVGL symbols for the e-paper status strip
+#endif
 #define LV_FONT_MONTSERRAT_20 0
 #define LV_FONT_MONTSERRAT_28 0
 #define LV_FONT_MONTSERRAT_38 0

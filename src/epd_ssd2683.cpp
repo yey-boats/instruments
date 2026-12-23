@@ -158,6 +158,22 @@ void Yey_SSD2683::task_loop() {
         xSemaphoreGive(mtx_);
         if (!go) continue;
 
+#if defined(YEYBOATS_EPD_BW)
+        // 1-bit panel: value updates use the quick old->new refresh over the
+        // whole frame (nothing flashes); screen changes, the first push and
+        // every kBwFullEvery-th update run the full waveform to clear ghosts.
+        {
+            const bool quick = !full && sections_ && bw_quick_ < kBwFullEvery;
+            push_bw(tx_, shown_, quick);
+            bw_quick_ = quick ? bw_quick_ + 1 : 0;
+            memcpy(shown_, tx_, n);
+            xSemaphoreTake(mtx_, portMAX_DELAY);
+            state_.pushed_once = true;
+            state_.last_push_end_ms = millis();
+            xSemaphoreGive(mtx_);
+            continue;
+        }
+#endif
         // Value update: redraw only what changed, one rectangle at a time;
         // the rest of the panel stays still. Most of the screen changed (or
         // too many scattered regions): one full refresh is quicker.
@@ -246,11 +262,76 @@ void Yey_SSD2683::panel_init() {
     digitalWrite(EPD_RST, HIGH);
     vTaskDelay(pdMS_TO_TICKS(10));
     wait_busy(kBusyTimeoutMs);
-    cmd(0xE9);  // four-colour mode (vendor init)
+#if defined(YEYBOATS_EPD_BW)
+    cmd(0x00);  // PSR, vendor "ssd2683 init for otp" (1-bit panel)
+    data(0x2F);
+    data(0x2E);
+#endif
+    cmd(0xE9);  // vendor init (four-colour: the only command it sends)
     data(0x01);
+#if defined(YEYBOATS_EPD_BW)
+    wait_busy(kBusyTimeoutMs);
+#endif
 }
 
+// Panel on, refresh, panel off (vendor EPD_TurnOnDisplay). The 1-bit panel
+// skips deep sleep, as the vendor does.
+void Yey_SSD2683::turn_on_display() {
+    cmd(0x04);  // power on
+    wait_busy(kBusyTimeoutMs);
+    vTaskDelay(pdMS_TO_TICKS(10));
+    cmd(0x12);  // display refresh
+    data(0x00);
+    vTaskDelay(pdMS_TO_TICKS(10));
+    wait_busy(kBusyTimeoutMs);
+    cmd(0x02);  // power off
+    data(0x00);
+    wait_busy(kBusyTimeoutMs);
+#if !defined(YEYBOATS_EPD_BW)
+    vTaskDelay(pdMS_TO_TICKS(20));
+    cmd(0x07);  // deep sleep
+    data(0xA5);
+#endif
+    digitalWrite(EPD_PWR, LOW);
+}
+
+#if defined(YEYBOATS_EPD_BW)
+// Whole frame, one of two ways: full (white mask, the panel's full
+// waveform) or quick (old/new pairs: only changed pixels are driven, no
+// flash).
+void Yey_SSD2683::push_bw(const uint8_t *frame, const uint8_t *old, bool quick) {
+    refreshing_ = true;
+    const uint32_t t0 = millis();
+    panel_init();
+    cmd(0x10);
+    wait_busy(kBusyTimeoutMs);
+    static DRAM_ATTR uint8_t row[epd::row_bytes(LCD_W)];
+    const size_t rb = epd::row_bytes(WIDTH);
+    digitalWrite(EPD_DC, HIGH);
+    digitalWrite(EPD_CS, LOW);
+    for (int y = 0; y < HEIGHT; ++y) {
+        const uint8_t *n = frame + (size_t)y * rb;
+        const uint8_t *o = old + (size_t)y * rb;
+        for (size_t i = 0; i < rb; ++i)
+            row[i] = quick ? epd::bw_diff_byte(o[i], n[i]) : epd::bw_full_byte(n[i]);
+        data_buf(row, rb);
+    }
+    digitalWrite(EPD_CS, HIGH);
+    turn_on_display();
+    last_refresh_ms_ = millis() - t0;
+    pushes_++;
+    if (quick) partials_++;
+    refreshing_ = false;
+    printf("[epd] bw %s refresh took %lu ms\n", quick ? "quick" : "full",
+           (unsigned long)last_refresh_ms_);
+}
+#endif
+
 void Yey_SSD2683::push(const uint8_t *frame) {
+#if defined(YEYBOATS_EPD_BW)
+    push_bw(frame, frame, false);
+    return;
+#endif
     refreshing_ = true;
     const uint32_t t0 = millis();
     panel_init();
@@ -267,20 +348,7 @@ void Yey_SSD2683::push(const uint8_t *frame) {
         data_buf(row, rb);
     }
     digitalWrite(EPD_CS, HIGH);
-    cmd(0x04);  // power on
-    wait_busy(kBusyTimeoutMs);
-    vTaskDelay(pdMS_TO_TICKS(10));
-    cmd(0x12);  // display refresh
-    data(0x00);
-    vTaskDelay(pdMS_TO_TICKS(10));
-    wait_busy(kBusyTimeoutMs);
-    cmd(0x02);  // power off
-    data(0x00);
-    wait_busy(kBusyTimeoutMs);
-    vTaskDelay(pdMS_TO_TICKS(20));
-    cmd(0x07);  // deep sleep
-    data(0xA5);
-    digitalWrite(EPD_PWR, LOW);
+    turn_on_display();
     last_refresh_ms_ = millis() - t0;
     pushes_++;
     refreshing_ = false;
@@ -323,20 +391,7 @@ void Yey_SSD2683::push_window(const uint8_t *frame, int x, int y, int w, int h) 
     }
     digitalWrite(EPD_CS, HIGH);
     ptl();
-    cmd(0x04);
-    wait_busy(kBusyTimeoutMs);
-    vTaskDelay(pdMS_TO_TICKS(10));
-    cmd(0x12);
-    data(0x00);
-    vTaskDelay(pdMS_TO_TICKS(10));
-    wait_busy(kBusyTimeoutMs);
-    cmd(0x02);
-    data(0x00);
-    wait_busy(kBusyTimeoutMs);
-    vTaskDelay(pdMS_TO_TICKS(20));
-    cmd(0x07);
-    data(0xA5);
-    digitalWrite(EPD_PWR, LOW);
+    turn_on_display();
     last_refresh_ms_ = millis() - t0;
     pushes_++;
     partials_++;

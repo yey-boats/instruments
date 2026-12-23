@@ -200,6 +200,20 @@ static void test_regions_too_many_asks_for_full() {
     TEST_ASSERT_EQUAL_INT(5, epd::changed_regions(s_fa, s_fb, 400, 300, r, 4));
 }
 
+// Black-and-white panel rows (vendor EPD_Display / EPD_DisplayPart format).
+static void test_bw_bytes() {
+    // pixels left->right: black, white, red, yellow
+    const uint8_t mixed = 0x00 << 6 | 0x01 << 4 | 0x03 << 2 | 0x02;
+    TEST_ASSERT_EQUAL_HEX8(0x10, epd::bw_full_byte(mixed));  // only the white pixel
+    TEST_ASSERT_EQUAL_HEX8(0x55, epd::bw_full_byte(0x55));   // all white
+    TEST_ASSERT_EQUAL_HEX8(0x00, epd::bw_full_byte(0xFF));   // all red -> black
+    // old all white, new all black: every pair = 10 (was white, now black)
+    TEST_ASSERT_EQUAL_HEX8(0xAA, epd::bw_diff_byte(0x55, 0x00));
+    // unchanged white stays 11, unchanged black stays 00
+    TEST_ASSERT_EQUAL_HEX8(0xFF, epd::bw_diff_byte(0x55, 0x55));
+    TEST_ASSERT_EQUAL_HEX8(0x00, epd::bw_diff_byte(0x00, 0x00));
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_quantize_neutrals);
@@ -215,6 +229,7 @@ int main(int, char **) {
     RUN_TEST(test_policy_wraps_millis);
     RUN_TEST(test_policy_urgent_waits_for_new_screen_pixels);
     RUN_TEST(test_regions_identical_is_zero);
+    RUN_TEST(test_bw_bytes);
     RUN_TEST(test_regions_one_tile_change);
     RUN_TEST(test_regions_far_apart_stay_separate_near_ones_merge);
     RUN_TEST(test_regions_too_many_asks_for_full);

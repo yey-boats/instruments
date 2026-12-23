@@ -2506,9 +2506,19 @@ static void trend_poll_backfill() {
 static void trend_draw(TrendTileState *ts, const MetricBinding &m) {
     const int P = s_trend.points();
     int s = ts->series;
+    // A side-formatted angle (TWA, AWA: "35P") charts signed, -180..180,
+    // so the line, the axis labels and the stats agree with the hero value
+    // instead of jumping to 325 for 35 to port.
+    const bool signed_angle = m.side && unit_is_angle(m.unit);
     for (int i = 0; i < P; ++i) {
         float v = s_trend.value_at(s, i);
-        s_trend_disp[i] = isnan(v) ? NAN : (float)trend_display(m, v);
+        double dv = isnan(v) ? NAN : trend_display(m, v);
+        if (signed_angle && !isnan(dv)) {
+            dv = fmod(dv, 360.0);
+            if (dv > 180) dv -= 360;
+            if (dv <= -180) dv += 360;
+        }
+        s_trend_disp[i] = (float)dv;
     }
     double lo = 0, hi = 0;
     bool have = trend::auto_range(s_trend_disp, P, lo, hi);  // false: no data yet
@@ -2540,9 +2550,15 @@ static void trend_draw(TrendTileState *ts, const MetricBinding &m) {
     }
     int dp = m.precision >= 0 ? m.precision : (fabs(span) < 10.0 ? 1 : 0);
     char buf[16];
-    snprintf(buf, sizeof(buf), "%.*f", dp, hi);
+    if (signed_angle)
+        format_side_value(hi, true, dp, buf, sizeof(buf));
+    else
+        snprintf(buf, sizeof(buf), "%.*f", dp, hi);
     ui::set_text_if_changed(ts->lbl_hi, ts->hi_txt, sizeof(ts->hi_txt), buf);
-    snprintf(buf, sizeof(buf), "%.*f", dp, lo);
+    if (signed_angle)
+        format_side_value(lo, true, dp, buf, sizeof(buf));
+    else
+        snprintf(buf, sizeof(buf), "%.*f", dp, lo);
     ui::set_text_if_changed(ts->lbl_lo, ts->lo_txt, sizeof(ts->lo_txt), buf);
     lv_obj_clear_flag(ts->lbl_hi, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(ts->lbl_lo, LV_OBJ_FLAG_HIDDEN);
