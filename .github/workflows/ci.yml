@@ -31,6 +31,8 @@ jobs:
           - waveshare-touch-lcd-7b_1024x600
           - waveshare-knob-1_8
           - waveshare-touch-lcd-1_28
+          - zectrix-note4c
+          - zectrix-note4c-bw
           # Headless protocol test harness (shares the full non-UI infra via
           # net::*; links via harness_stubs.cpp). In CI so a future infra change
           # that breaks the headless link is caught, not discovered at the bench.
@@ -198,7 +200,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        class: [square-480, landscape-800x480, landscape-1024x600, round-360]
+        class: [square-480, landscape-800x480, landscape-1024x600, round-360, landscape-400x300]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

@@ -2242,6 +2242,8 @@ struct TrendTileState {
     lv_obj_t *chart;
     lv_obj_t *lbl_hi, *lbl_lo;
     char hi_txt[16], lo_txt[16];
+    lv_obj_t *lbl_stats;  // "avg .. min .. max .." over the window; null when off
+    char stats_txt[48];
 };
 
 static trend::Store s_trend;
@@ -2393,7 +2395,11 @@ static void paint_trend_body(TileState &t, const MetricBinding &m, int w, int h)
     lv_obj_set_style_bg_opa(chart, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(chart, 0, 0);
     lv_obj_set_style_pad_all(chart, 0, 0);
+#if defined(YEYBOATS_EPAPER)
+    lv_obj_set_style_line_width(chart, 3, LV_PART_ITEMS);  // reads at arm's length on e-paper
+#else
     lv_obj_set_style_line_width(chart, 2, LV_PART_ITEMS);
+#endif
     // Hide the per-point dot markers: a clean line is the sparkline idiom.
     lv_obj_set_style_width(chart, 0, LV_PART_INDICATOR);
     lv_obj_set_style_height(chart, 0, LV_PART_INDICATOR);
@@ -2427,6 +2433,18 @@ static void paint_trend_body(TileState &t, const MetricBinding &m, int w, int h)
     ts->chart = chart;
     ts->lbl_hi = range_label(LV_ALIGN_TOP_LEFT);
     ts->lbl_lo = range_label(LV_ALIGN_BOTTOM_LEFT);
+#if defined(YEYBOATS_EPAPER)
+    // A slow panel shows the window, not the moment: its average, minimum
+    // and maximum sit top right, in ink (not dim) for contrast.
+    if (w >= 260) {
+        ts->lbl_stats = lv_label_create(t.root);
+        lv_label_set_text(ts->lbl_stats, "");
+        lv_obj_set_style_text_font(ts->lbl_stats, &font_b612_14, 0);
+        lv_obj_set_style_text_color(ts->lbl_stats, lv_color_hex(theme.fg), 0);
+        lv_obj_clear_flag(ts->lbl_stats, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_align(ts->lbl_stats, LV_ALIGN_TOP_RIGHT, -10, 8);
+    }
+#endif
     ts->last_head = INT64_MIN;
     lv_obj_set_user_data(chart, ts);
     lv_obj_add_event_cb(chart, free_user_data_cb, LV_EVENT_DELETE, nullptr);
@@ -2488,9 +2506,19 @@ static void trend_poll_backfill() {
 static void trend_draw(TrendTileState *ts, const MetricBinding &m) {
     const int P = s_trend.points();
     int s = ts->series;
+    // A side-formatted angle (TWA, AWA: "35P") charts signed, -180..180,
+    // so the line, the axis labels and the stats agree with the hero value
+    // instead of jumping to 325 for 35 to port.
+    const bool signed_angle = m.side && unit_is_angle(m.unit);
     for (int i = 0; i < P; ++i) {
         float v = s_trend.value_at(s, i);
-        s_trend_disp[i] = isnan(v) ? NAN : (float)trend_display(m, v);
+        double dv = isnan(v) ? NAN : trend_display(m, v);
+        if (signed_angle && !isnan(dv)) {
+            dv = fmod(dv, 360.0);
+            if (dv > 180) dv -= 360;
+            if (dv <= -180) dv += 360;
+        }
+        s_trend_disp[i] = (float)dv;
     }
     double lo = 0, hi = 0;
     bool have = trend::auto_range(s_trend_disp, P, lo, hi);  // false: no data yet
@@ -2522,12 +2550,37 @@ static void trend_draw(TrendTileState *ts, const MetricBinding &m) {
     }
     int dp = m.precision >= 0 ? m.precision : (fabs(span) < 10.0 ? 1 : 0);
     char buf[16];
-    snprintf(buf, sizeof(buf), "%.*f", dp, hi);
+    if (signed_angle)
+        format_side_value(hi, true, dp, buf, sizeof(buf));
+    else
+        snprintf(buf, sizeof(buf), "%.*f", dp, hi);
     ui::set_text_if_changed(ts->lbl_hi, ts->hi_txt, sizeof(ts->hi_txt), buf);
-    snprintf(buf, sizeof(buf), "%.*f", dp, lo);
+    if (signed_angle)
+        format_side_value(lo, true, dp, buf, sizeof(buf));
+    else
+        snprintf(buf, sizeof(buf), "%.*f", dp, lo);
     ui::set_text_if_changed(ts->lbl_lo, ts->lo_txt, sizeof(ts->lo_txt), buf);
     lv_obj_clear_flag(ts->lbl_hi, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(ts->lbl_lo, LV_OBJ_FLAG_HIDDEN);
+    if (ts->lbl_stats) {
+        double av, mn, mx;
+        const bool circ = unit_is_angle(m.unit);
+        if (trend::window_stats(s_trend_disp, P, circ, av, mn, mx)) {
+            const int sp = m.precision >= 0 ? m.precision : dp;
+            auto fmt = [&](double v, char *o, size_t cap) {
+                if (m.side)
+                    format_side_value(v, circ, sp, o, cap);
+                else
+                    snprintf(o, cap, "%.*f", sp, v);
+            };
+            char a[12], lo_s[12], hi_s[12], line[48];
+            fmt(av, a, sizeof a);
+            fmt(mn, lo_s, sizeof lo_s);
+            fmt(mx, hi_s, sizeof hi_s);
+            snprintf(line, sizeof line, "avg %s  min %s  max %s", a, lo_s, hi_s);
+            ui::set_text_if_changed(ts->lbl_stats, ts->stats_txt, sizeof(ts->stats_txt), line);
+        }
+    }
 }
 
 // Per-refresh trend update: record the sample, scroll on the step, redraw

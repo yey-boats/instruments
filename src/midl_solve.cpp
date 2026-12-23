@@ -183,4 +183,14 @@ SolveStatus solve_screen(JsonVariantConst layout, Rect area, PlacementSet &out, 
     return solve_node(layout, area, 1, b, out);
 }
 
+JsonVariantConst select_layout(JsonVariantConst screen, const char *class_id) {
+    if (class_id) {
+        for (JsonVariantConst v : screen["variants"].as<JsonArrayConst>()) {
+            const char *c = v["class"] | "";
+            if (strcmp(c, class_id) == 0 && !v["layout"].isNull()) return v["layout"];
+        }
+    }
+    return screen["layout"];
+}
+
 }  // namespace midl

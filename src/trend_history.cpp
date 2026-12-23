@@ -97,6 +97,54 @@ uint32_t effective_window(uint32_t window_s, uint32_t max_window_s) {
     return window_s;
 }
 
+bool window_stats(const float *v, int n, bool circular, double &avg, double &mn, double &mx) {
+    int cnt = 0;
+    double sum = 0, s = 0, c = 0, lo = 0, hi = 0;
+    bool signed_in = false;
+    for (int i = 0; i < n; ++i) {
+        if (isnan(v[i])) continue;
+        const double x = v[i];
+        if (x < 0) signed_in = true;
+        if (cnt == 0 || x < lo) lo = x;
+        if (cnt == 0 || x > hi) hi = x;
+        sum += x;
+        s += sin(x * M_PI / 180.0);
+        c += cos(x * M_PI / 180.0);
+        ++cnt;
+    }
+    if (!cnt) return false;
+    if (!circular) {
+        avg = sum / cnt;
+        mn = lo;
+        mx = hi;
+        return true;
+    }
+    const double mean = atan2(s, c) * 180.0 / M_PI;  // (-180, 180]
+    double dlo = 0, dhi = 0;
+    for (int i = 0; i < n; ++i) {
+        if (isnan(v[i])) continue;
+        double d = fmod((double)v[i] - mean, 360.0);
+        if (d > 180) d -= 360;
+        if (d <= -180) d += 360;
+        if (d < dlo) dlo = d;
+        if (d > dhi) dhi = d;
+    }
+    auto norm = [&](double a) {
+        a = fmod(a, 360.0);
+        if (signed_in) {
+            if (a > 180) a -= 360;
+            if (a <= -180) a += 360;
+        } else if (a < 0) {
+            a += 360;
+        }
+        return a;
+    };
+    avg = norm(mean);
+    mn = norm(mean + dlo);
+    mx = norm(mean + dhi);
+    return true;
+}
+
 bool auto_range(const float *v, int n, double &lo, double &hi) {
     bool any = false;
     double mn = 0, mx = 0;

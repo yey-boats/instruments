@@ -33,10 +33,14 @@ import sys
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 LIBRARY_DIR = os.path.join(REPO_ROOT, "midl", "library", "builtin")
-CLASSES = ("square-480", "landscape-800x480", "landscape-1024x600", "round-360")
+CLASSES = ("square-480", "landscape-800x480", "landscape-1024x600", "round-360",
+           "landscape-400x300")
 
 # Carousel order of the built-in records (= the old C++ screen order).
 BUILTIN_ORDER = [
+    # e-paper (landscape-400x300) set first; other classes do not ship them
+    "wind_true_trend", "wind_app_trend", "speed_course_trend", "depth_trend",
+    "vmg_trend",
     "dashboard", "wind", "wind_classic", "wind_steer", "nav", "depth",
     "steering", "route", "autopilot", "trip", "status",
     "ap_hud", "knob_compass", "knob_wind", "knob_big",

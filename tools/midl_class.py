@@ -14,7 +14,8 @@ check every env in platformio.ini.
 
 import re
 
-CLASSES = ("square-480", "landscape-800x480", "landscape-1024x600", "round-360")
+CLASSES = ("square-480", "landscape-800x480", "landscape-1024x600", "round-360",
+           "landscape-400x300")
 
 # BOARD_ID_<X> -> MIDL display class. Keep in sync with platformio.ini envs.
 BOARD_CLASS = {
@@ -33,6 +34,7 @@ BOARD_CLASS = {
     # class (4 tiles / depth 2), the closest fit. Interim until midl#21
     # (round-240 class): the manifest then advertises 360x360 for a 240 panel.
     "WAVESHARE_TOUCH_LCD_1_28": "round-360",
+    "ZECTRIX_NOTE4C": "landscape-400x300",        # 4.2" 400x300 e-paper
     "NATIVE_FAKE": "square-480",                  # host tests
 }
 
@@ -41,6 +43,7 @@ DIM_CLASS = {
     (800, 480): "landscape-800x480",
     (1024, 600): "landscape-1024x600",
     (360, 360): "round-360",
+    (400, 300): "landscape-400x300",
 }
 
 _BOARD_RE = re.compile(r"-D\s*BOARD_ID_(?!DEFINED\b)([A-Z0-9_]+)\b")
