@@ -55,10 +55,15 @@ class Yey_SSD2683 : public Arduino_GFX {
     void push(const uint8_t *frame);
     void push_window(const uint8_t *frame, int x, int y, int w, int h);
     void turn_on_display();
+    uint32_t waveform_ms_ = 0;
 #if defined(YEYBOATS_EPD_BW)
     void push_bw(const uint8_t *frame, const uint8_t *old, bool quick);
     static constexpr int kBwFullEvery = 10;  // vendor: a full refresh after 10 partials
     int bw_quick_ = 0;
+    uint8_t read_byte();
+    void load_bw_waveform();
+    spi_device_handle_t spi_rd_ = nullptr;
+    uint8_t temp_c_ = 0;
 #endif
     void panel_init();
     void wait_busy(uint32_t timeout_ms);
@@ -81,6 +86,13 @@ class Yey_SSD2683 : public Arduino_GFX {
 
   public:
     uint32_t partials() const { return partials_; }
+    uint32_t waveform_ms() const { return waveform_ms_; }  // BUSY time of the last 0x12
+    // Panel temperature read before the last full refresh (1-bit panel), else -1.
+#if defined(YEYBOATS_EPD_BW)
+    int panel_temp() const { return temp_c_; }
+#else
+    int panel_temp() const { return -1; }
+#endif
     uint32_t pushes_ = 0;
     uint32_t last_refresh_ms_ = 0;
 };

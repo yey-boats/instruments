@@ -2248,11 +2248,12 @@ static bool handleMainCommand(const String &line) {
     // values reach the panel; navigation refreshes at once.
     if (line == "epd" || line == "epd status") {
         net::logf("[epd] interval=%lus average=%ds sections=%s refreshes=%lu (sectional %lu) "
-                  "last=%lums busy=%s",
+                  "last=%lums waveform=%lums busy=%s temp=%d",
                   (unsigned long)g_epd->interval_s(), boat::display_average_s(),
                   g_epd->sections() ? "on" : "off", (unsigned long)g_epd->pushes(),
                   (unsigned long)g_epd->partials(), (unsigned long)g_epd->last_refresh_ms(),
-                  g_epd->busy() ? "yes" : "no");
+                  (unsigned long)g_epd->waveform_ms(), g_epd->busy() ? "yes" : "no",
+                  g_epd->panel_temp());
         return true;
     }
     if (line == "epd now") {

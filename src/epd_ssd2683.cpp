@@ -9,6 +9,8 @@
 
 #include "epd_ssd2683.h"
 
+#include <driver/gpio.h>
+
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 #include <string.h>
@@ -58,6 +60,14 @@ bool Yey_SSD2683::begin(int32_t) {
     dev.spics_io_num = -1;  // CS is driven by hand around command + data runs
     dev.queue_size = 1;
     if (spi_bus_add_device(EPD_SPI_HOST, &dev, &spi_) != ESP_OK) return false;
+#if defined(YEYBOATS_EPD_BW)
+    // Reads (the panel temperature) come back on the data line: 3-wire,
+    // half duplex, slower.
+    spi_device_interface_config_t rd = dev;
+    rd.clock_speed_hz = 1000000;
+    rd.flags = SPI_DEVICE_3WIRE | SPI_DEVICE_HALFDUPLEX;
+    if (spi_bus_add_device(EPD_SPI_HOST, &rd, &spi_rd_) != ESP_OK) return false;
+#endif
 
     state_.urgent = true;  // boot frame settles like a screen change
     state_.urgent_since_ms = millis();
@@ -236,6 +246,44 @@ void Yey_SSD2683::data(uint8_t d) {
     digitalWrite(EPD_CS, HIGH);
 }
 
+#if defined(YEYBOATS_EPD_BW)
+uint8_t Yey_SSD2683::read_byte() {
+    uint8_t rx = 0;
+    spi_transaction_t t = {};
+    t.length = 0;
+    t.rxlength = 8;
+    t.rx_buffer = &rx;
+    digitalWrite(EPD_DC, HIGH);
+    digitalWrite(EPD_CS, LOW);
+    spi_device_polling_transmit(spi_rd_, &t);
+    digitalWrite(EPD_CS, HIGH);
+    return rx;
+}
+
+// Vendor EPD_Display (1-bit panel): read the panel temperature and load the
+// matching waveform before a full refresh. Without it the panel runs no
+// waveform and the image does not change.
+void Yey_SSD2683::load_bw_waveform() {
+    cmd(0x40);
+    wait_busy(kBusyTimeoutMs);
+    const uint8_t t = read_byte();
+    const uint8_t v = t <= 5     ? 232
+                      : t <= 10  ? 235
+                      : t <= 20  ? 238
+                      : t <= 30  ? 241
+                      : t <= 127 ? 244
+                                 : 232;
+    cmd(0xE0);
+    data(0x02);
+    cmd(0xE6);
+    data(v);
+    cmd(0xA5);
+    wait_busy(kBusyTimeoutMs);
+    vTaskDelay(pdMS_TO_TICKS(10));
+    temp_c_ = t;
+}
+#endif
+
 void Yey_SSD2683::data_buf(const uint8_t *buf, size_t len) {
     spi_transaction_t t = {};
     t.length = len * 8;
@@ -255,6 +303,10 @@ void Yey_SSD2683::wait_busy(uint32_t timeout_ms) {
 }
 
 void Yey_SSD2683::panel_init() {
+    // The vendor firmware latches this pin with a pad hold, which can outlive
+    // a reset: release it, or the panel's drive supply stays off while the
+    // controller still answers.
+    gpio_hold_dis((gpio_num_t)EPD_PWR);
     digitalWrite(EPD_PWR, HIGH);
     vTaskDelay(pdMS_TO_TICKS(10));
     digitalWrite(EPD_RST, LOW);
@@ -282,8 +334,10 @@ void Yey_SSD2683::turn_on_display() {
     vTaskDelay(pdMS_TO_TICKS(10));
     cmd(0x12);  // display refresh
     data(0x00);
+    const uint32_t t_ref = millis();
     vTaskDelay(pdMS_TO_TICKS(10));
     wait_busy(kBusyTimeoutMs);
+    waveform_ms_ = millis() - t_ref;
     cmd(0x02);  // power off
     data(0x00);
     wait_busy(kBusyTimeoutMs);
@@ -303,8 +357,9 @@ void Yey_SSD2683::push_bw(const uint8_t *frame, const uint8_t *old, bool quick) 
     refreshing_ = true;
     const uint32_t t0 = millis();
     panel_init();
+    if (!quick) load_bw_waveform();
     cmd(0x10);
-    wait_busy(kBusyTimeoutMs);
+    if (quick) wait_busy(kBusyTimeoutMs);  // vendor: only the partial path waits here
     static DRAM_ATTR uint8_t row[epd::row_bytes(LCD_W)];
     const size_t rb = epd::row_bytes(WIDTH);
     digitalWrite(EPD_DC, HIGH);
@@ -322,8 +377,8 @@ void Yey_SSD2683::push_bw(const uint8_t *frame, const uint8_t *old, bool quick) 
     pushes_++;
     if (quick) partials_++;
     refreshing_ = false;
-    printf("[epd] bw %s refresh took %lu ms\n", quick ? "quick" : "full",
-           (unsigned long)last_refresh_ms_);
+    printf("[epd] bw %s refresh took %lu ms (panel %u C)\n", quick ? "quick" : "full",
+           (unsigned long)last_refresh_ms_, (unsigned)temp_c_);
 }
 #endif
 
