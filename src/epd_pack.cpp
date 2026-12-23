@@ -4,6 +4,8 @@
 
 namespace epd {
 
+constexpr int kInkLuma = 160;
+
 Ink quantize_rgb565(uint16_t c) {
     const int r = ((c >> 11) & 0x1F) * 255 / 31;
     const int g = ((c >> 5) & 0x3F) * 255 / 63;
@@ -25,7 +27,9 @@ Ink quantize_rgb565(uint16_t c) {
         // e.g. sun 0xa05a00, and the night themes' 0xffb84d): red ink.
         if (b * 100 < r * 50) return Ink::Red;
     }
-    return y < 128 ? Ink::Black : Ink::White;
+    // Antialiasing edges up to light grey go to ink: strokes come out a
+    // little bolder, which reads better on the reflective panel.
+    return y < kInkLuma ? Ink::Black : Ink::White;
 }
 
 void set_px(uint8_t *frame, int width, int x, int y, Ink ink) {

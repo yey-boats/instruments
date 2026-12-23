@@ -149,6 +149,19 @@ constexpr Palette sun = {
     0xff5252, 0x006c80,
 };
 
+// Four-colour e-paper (black, white, red, yellow inks; YEYBOATS_EPAPER
+// builds draw every theme with it). Only pure inks, no greys: a mid grey
+// would land on black or white unpredictably. Everything readable is black
+// on white for the most contrast; red marks warnings, alarms and the port
+// side; yellow ink is too faint on white for lines or text, so it is unused.
+constexpr Palette epaper = {
+    0xffffff, 0xffffff, 0xffffff, 0x000000, 0xffffff, 0x000000, 0x000000,
+    0x000000, 0xff0000, 0xff0000, 0x000000, 0xff0000, 0x000000, 0x000000,
+    0xffffff, 0x000000, 0x000000, 0x000000, 0x000000,
+    0xffffff, 0x000000, 0x000000, 0xffffff, 0xffffff, 0xff0000, 0xffffff,
+    0xffffff, 0x000000,
+};
+
 // clang-format on
 
 struct Named {

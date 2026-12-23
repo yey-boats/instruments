@@ -2608,8 +2608,8 @@ void setup() {
 #if defined(BOARD_ID_ZECTRIX_NOTE4C)
     {
         storage::Namespace p("epd", true);
-        g_epd->set_interval_s(p.get_u32("interval", 60));
-        boat::set_display_average_s((int)p.get_u32("avg", 60));
+        g_epd->set_interval_s(p.get_u32("interval", 120));
+        boat::set_display_average_s((int)p.get_u32("avg", 120));
         g_epd->set_sections(p.get_u32("sections", 1) != 0);
     }
 #endif

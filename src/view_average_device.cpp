@@ -14,7 +14,7 @@ static ViewAverager &averager() {
     static ViewAverager &a = *yeyboats::psram_new<ViewAverager>();  // ~60 KB
     return a;
 }
-static volatile int s_window_s = 60;
+static volatile int s_window_s = 120;
 
 void display_view(View &out) {
     View &latest = *[] {
