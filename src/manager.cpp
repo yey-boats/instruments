@@ -2435,8 +2435,8 @@ void setup() {
         s_ota_report_job = String(p.get_string(kOtaMarkJob, "").c_str());
         mark_part = p.get_string(kOtaMarkPart, "");
     }
-    s_ota_report = ota_confirm::decide(pending_verify, s_ota_report_job.c_str(),
-                                       mark_part.c_str(), running ? running->label : nullptr);
+    s_ota_report = ota_confirm::decide(pending_verify, s_ota_report_job.c_str(), mark_part.c_str(),
+                                       running ? running->label : nullptr);
     s_ota_confirm_pending = s_ota_report == ota_confirm::Outcome::Confirm;
     if (s_ota_report != ota_confirm::Outcome::None) {
         net::logf("[mgr] post-OTA boot: job=%s running=%s installed=%s -> %s",
