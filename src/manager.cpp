@@ -43,6 +43,7 @@
 #include "manager_auth_classify.h"
 #include "config_persist.h"
 #include "manager_url.h"
+#include "ota_confirm.h"
 #include "net.h"
 #if defined(BOARD_ID_WAVESHARE_KNOB_1_8)
 #include "knob_remote.h"
@@ -228,6 +229,13 @@ size_t s_ota_size = 0;
 // /firmware/confirm to the manager so the plugin can mark the OTA job
 // complete, then clear the flag.
 volatile bool s_ota_confirm_pending = false;
+// instruments#126: what this boot owes the manager about the last
+// manager-pull OTA (ota_confirm::decide on the NVS marker), and its job id.
+ota_confirm::Outcome s_ota_report = ota_confirm::Outcome::None;
+String s_ota_report_job;
+// NVS keys of the marker the OTA task writes just before its reboot.
+constexpr const char *kOtaMarkJob = "ota_mjob";
+constexpr const char *kOtaMarkPart = "ota_mpart";
 // Spec 17 §6 OTA policy. Defaults: pull-OTA enabled, no max size
 // (0 == unbounded), sha256 required. These can be tightened by the
 // operator via cfg["ota"]. Persisted in NVS under the manager
@@ -1167,14 +1175,14 @@ bool apply_config(JsonDocument &cfg) {
 // F6 - post a state line to the OTA job progress endpoint. No-op if
 // no endpoint/token (we still try to install locally, but progress
 // is informational).
-void post_ota_progress(const String &job_id, const char *state, int progress_pct = -1,
-                       const char *detail = nullptr) {
-    if (!is_provisioned() || job_id.length() == 0) return;
-    if (!manager_heap_ready("ota progress")) return;
+int post_ota_progress(const String &job_id, const char *state, int progress_pct = -1,
+                      const char *detail = nullptr) {
+    if (!is_provisioned() || job_id.length() == 0) return -1;
+    if (!manager_heap_ready("ota progress")) return -1;
     HTTPClient http;
     String url = build_url("/devices/") + device_identity::get().device_id + "/firmware/jobs/" +
                  job_id + "/progress";
-    if (!http.begin(url)) return;
+    if (!http.begin(url)) return -1;
     prepare_http(http, true);
     JsonDocument body(&s_json_allocator);
     body["state"] = state;
@@ -1185,6 +1193,15 @@ void post_ota_progress(const String &job_id, const char *state, int progress_pct
         net::logf("[mgr-ota] progress %s -> %d", state, code);
     }
     http.end();
+    return code;
+}
+
+// instruments#126: the marker the next boot reads to confirm (or fail) this
+// job. Cleared once the manager has accepted the answer.
+void clear_ota_marker() {
+    storage::Namespace w(NS, false);
+    w.remove(kOtaMarkJob);
+    w.remove(kOtaMarkPart);
 }
 
 // Convert a 32-byte SHA-256 digest into 64-char lowercase hex.
@@ -1339,6 +1356,15 @@ void ota_task(void *) {
         }
     }
 
+    {
+        // instruments#126: shipped builds have app rollback off, so the new
+        // image never boots PENDING_VERIFY. Leave the job id and the
+        // partition just installed for the next boot to confirm against.
+        const esp_partition_t *boot = esp_ota_get_boot_partition();
+        storage::Namespace w(NS, false);
+        w.put_string(kOtaMarkJob, job_id.c_str());
+        w.put_string(kOtaMarkPart, boot ? boot->label : "");
+    }
     post_ota_progress(job_id, "rebooting", 100);
     net::logf("[mgr-ota] job=%s installed, rebooting", job_id.c_str());
     ota_screen::succeeded();
@@ -2008,6 +2034,18 @@ ManagerCall do_heartbeat() {
     // mark its OTA job complete. We don't have the original job id at
     // boot, so the body just carries the new build's identity - the
     // plugin correlates by deviceId + version+hash.
+    if (code >= 200 && code < 300 && s_ota_report == ota_confirm::Outcome::Failed) {
+        // The marked job installed, but the device came back on the old
+        // image: close the job as failed rather than leave it rebooting.
+        int fc = post_ota_progress(s_ota_report_job, "failed", -1,
+                                   "device booted the previous image after the update");
+        net::logf("[mgr-ota] job=%s booted previous image, reported failed -> %d",
+                  s_ota_report_job.c_str(), fc);
+        if (ota_confirm::answered(fc)) {
+            clear_ota_marker();
+            s_ota_report = ota_confirm::Outcome::None;
+        }
+    }
     if (code >= 200 && code < 300 && s_ota_confirm_pending) {
         HTTPClient hc;
         String confirm_url =
@@ -2019,10 +2057,20 @@ ManagerCall do_heartbeat() {
             cbody["version"] = id.firmware_version;
             cbody["build_time"] = id.build_time;
             cbody["git_commit"] = id.git_commit;
+            // The manager looks the job up by `jobId` (camelCase); without it
+            // it can only match an open job by version.
+            if (s_ota_report_job.length()) cbody["jobId"] = s_ota_report_job;
             int cc = post_json(hc, cbody, "firmware confirm");
             net::logf("[mgr] /firmware/confirm -> %d", cc);
             hc.end();
-            if (cc >= 200 && cc < 300) s_ota_confirm_pending = false;
+            if (ota_confirm::answered(cc)) {
+                if (cc == 404)
+                    net::logf("[mgr] /firmware/confirm: manager has no open job for it; "
+                              "not retrying");
+                s_ota_confirm_pending = false;
+                s_ota_report = ota_confirm::Outcome::None;
+                clear_ota_marker();
+            }
         }
     }
     return ok ? ManagerCall::ok(code) : ManagerCall::http_error(code);
@@ -2373,16 +2421,35 @@ void setup() {
     // the point of running setup(), it's healthy enough to keep.
     const esp_partition_t *running = esp_ota_get_running_partition();
     esp_ota_img_states_t st;
+    bool pending_verify = false;
     if (running && esp_ota_get_state_partition(running, &st) == ESP_OK) {
         if (st == ESP_OTA_IMG_PENDING_VERIFY) {
+            pending_verify = true;
             esp_err_t mv = esp_ota_mark_app_valid_cancel_rollback();
-            s_ota_confirm_pending = true;
-            net::logf("[mgr] post-OTA boot: marked partition valid; "
-                      "/firmware/confirm pending");
+            net::logf("[mgr] post-OTA boot: marked partition valid");
             // instruments#30: no rollback is possible any more, so the
             // legacy plaintext web password kept for it can go now.
             if (mv == ESP_OK) web_pw_store::image_confirmed();
         }
+    }
+    // instruments#126: builds without app rollback never boot
+    // PENDING_VERIFY, so also read the marker the OTA task left.
+    std::string mark_part;
+    {
+        storage::Namespace p(NS, true);
+        s_ota_report_job = String(p.get_string(kOtaMarkJob, "").c_str());
+        mark_part = p.get_string(kOtaMarkPart, "");
+    }
+    s_ota_report = ota_confirm::decide(pending_verify, s_ota_report_job.c_str(), mark_part.c_str(),
+                                       running ? running->label : nullptr);
+    s_ota_confirm_pending = s_ota_report == ota_confirm::Outcome::Confirm;
+    if (s_ota_report != ota_confirm::Outcome::None) {
+        net::logf("[mgr] post-OTA boot: job=%s running=%s installed=%s -> %s",
+                  s_ota_report_job.length() ? s_ota_report_job.c_str() : "-",
+                  running ? running->label : "?", mark_part.length() ? mark_part.c_str() : "-",
+                  s_ota_confirm_pending ? "/firmware/confirm pending" : "report failed");
+    } else if (s_ota_report_job.length()) {
+        clear_ota_marker();  // unverifiable marker: nothing to report
     }
     net::logf("[mgr] %s endpoint=%s token=%s", s_endpoint.length() ? "configured" : "idle",
               s_endpoint.c_str(), s_token.length() ? "set" : "none");
