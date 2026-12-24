@@ -42,6 +42,18 @@ static void test_pending_verify_with_matching_marker_confirms() {
     TEST_ASSERT_EQUAL((int)Outcome::Confirm, (int)decide(true, "job-42", "app1", "app1"));
 }
 
+// Which manager replies end the retries (the marker is then cleared).
+static void test_answered_codes() {
+    TEST_ASSERT_TRUE(ota_confirm::answered(200));
+    TEST_ASSERT_TRUE(ota_confirm::answered(204));
+    // Job already closed (e.g. by the manager's heartbeat match) or deleted.
+    TEST_ASSERT_TRUE(ota_confirm::answered(404));
+    TEST_ASSERT_FALSE(ota_confirm::answered(-1));  // no connection
+    TEST_ASSERT_FALSE(ota_confirm::answered(401));
+    TEST_ASSERT_FALSE(ota_confirm::answered(500));
+    TEST_ASSERT_FALSE(ota_confirm::answered(503));
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_marker_on_new_partition_confirms_without_rollback);
@@ -49,5 +61,6 @@ int main(int, char **) {
     RUN_TEST(test_no_marker_follows_partition_state);
     RUN_TEST(test_marker_without_target_trusts_only_partition_state);
     RUN_TEST(test_pending_verify_with_matching_marker_confirms);
+    RUN_TEST(test_answered_codes);
     return UNITY_END();
 }

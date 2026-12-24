@@ -2041,7 +2041,7 @@ ManagerCall do_heartbeat() {
                                    "device booted the previous image after the update");
         net::logf("[mgr-ota] job=%s booted previous image, reported failed -> %d",
                   s_ota_report_job.c_str(), fc);
-        if (fc >= 200 && fc < 300) {
+        if (ota_confirm::answered(fc)) {
             clear_ota_marker();
             s_ota_report = ota_confirm::Outcome::None;
         }
@@ -2057,11 +2057,16 @@ ManagerCall do_heartbeat() {
             cbody["version"] = id.firmware_version;
             cbody["build_time"] = id.build_time;
             cbody["git_commit"] = id.git_commit;
-            if (s_ota_report_job.length()) cbody["job_id"] = s_ota_report_job;
+            // The manager looks the job up by `jobId` (camelCase); without it
+            // it can only match an open job by version.
+            if (s_ota_report_job.length()) cbody["jobId"] = s_ota_report_job;
             int cc = post_json(hc, cbody, "firmware confirm");
             net::logf("[mgr] /firmware/confirm -> %d", cc);
             hc.end();
-            if (cc >= 200 && cc < 300) {
+            if (ota_confirm::answered(cc)) {
+                if (cc == 404)
+                    net::logf("[mgr] /firmware/confirm: manager has no open job for it; "
+                              "not retrying");
                 s_ota_confirm_pending = false;
                 s_ota_report = ota_confirm::Outcome::None;
                 clear_ota_marker();

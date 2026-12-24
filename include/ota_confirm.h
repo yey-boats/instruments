@@ -37,4 +37,13 @@ inline Outcome decide(bool pending_verify, const char *marker_job, const char *m
     return Outcome::Failed;
 }
 
+// Whether the manager's reply to the confirm (or the failure report) settles
+// it, so the marker can go. 2xx: accepted. 404: the manager has no such open
+// job (already closed, for example by its own heartbeat-on-version match, or
+// deleted): retrying on every heartbeat would never succeed. Anything else
+// (network error, 401, 5xx) is retried on the next heartbeat.
+inline bool answered(int http_code) {
+    return (http_code >= 200 && http_code < 300) || http_code == 404;
+}
+
 }  // namespace ota_confirm
