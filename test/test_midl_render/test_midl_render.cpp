@@ -275,6 +275,14 @@ void test_engine_paths_bridge_to_enum_sources() {
     TEST_ASSERT_EQUAL(MetricSource::VMG_kn,
                       path_to_source("navigation.course.calcValues.velocityMadeGood"));
     TEST_ASSERT_EQUAL(MetricSource::VMGwind_kn, path_to_source("performance.velocityMadeGood"));
+    // A screen bound to an alias must subscribe it: every VMG alias maps back
+    // to VMG_kn, and sources without aliases get an empty list.
+    int n = 0;
+    for (const char *const *a = ui::metric_map::alias_paths(MetricSource::VMG_kn); *a; ++a, ++n)
+        TEST_ASSERT_EQUAL(MetricSource::VMG_kn, path_to_source(*a));
+    TEST_ASSERT_EQUAL(2, n);
+    TEST_ASSERT_NULL(ui::metric_map::alias_paths(MetricSource::SOG_kn)[0]);
+    TEST_ASSERT_NULL(ui::metric_map::alias_paths(MetricSource::None)[0]);
     TEST_ASSERT_EQUAL(MetricSource::EngineCoolant_C, path_to_source("propulsion.main.temperature"));
     TEST_ASSERT_EQUAL(MetricSource::EngineOilP_bar, path_to_source("propulsion.main.oilPressure"));
     TEST_ASSERT_EQUAL(MetricSource::EngineFuelRate_lph,

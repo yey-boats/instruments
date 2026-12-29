@@ -73,4 +73,18 @@ MetricSource path_to_source(const char *p) {
     return MetricSource::None;
 }
 
+const char *const *alias_paths(MetricSource s) {
+    // Waypoint VMG: SignalK 2.x course providers publish it only under these
+    // two paths (same value); the canonical courseRhumbline path is the v1 one.
+    static const char *const kVmg[] = {"performance.velocityMadeGoodToWaypoint",
+                                       "navigation.course.calcValues.velocityMadeGood", nullptr};
+    static const char *const kNone[] = {nullptr};
+    switch (s) {
+    case MetricSource::VMG_kn:
+        return kVmg;
+    default:
+        return kNone;
+    }
+}
+
 }  // namespace ui::metric_map
