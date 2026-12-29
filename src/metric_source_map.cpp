@@ -32,6 +32,11 @@ MetricSource path_to_source(const char *p) {
         return MetricSource::BTW_deg;
     if (strcmp(p, "navigation.courseRhumbline.crossTrackError") == 0) return MetricSource::XTE;
     if (strcmp(p, "navigation.courseRhumbline.velocityMadeGood") == 0) return MetricSource::VMG_kn;
+    // SignalK 2.x waypoint VMG (course provider); built-in route/steering bind
+    // the performance path (midl fix/vmg-waypoint-path).
+    if (strcmp(p, "performance.velocityMadeGoodToWaypoint") == 0) return MetricSource::VMG_kn;
+    if (strcmp(p, "navigation.course.calcValues.velocityMadeGood") == 0)
+        return MetricSource::VMG_kn;
     if (strcmp(p, "performance.velocityMadeGood") == 0) return MetricSource::VMGwind_kn;
     if (strcmp(p, "navigation.courseRhumbline.bearingTrackTrue") == 0) return MetricSource::CTS_deg;
     if (strcmp(p, "steering.rudderAngle") == 0) return MetricSource::Rudder_deg;

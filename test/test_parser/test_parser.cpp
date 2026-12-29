@@ -221,6 +221,26 @@ static void test_vmg_split_distinct_fields() {
     TEST_ASSERT_FLOAT_WITHIN(0.001, 2.7, d.vmgWind);  // wind/polar VMG
 }
 
+static void test_parses_vmg_waypoint_v2_paths() {
+    // SignalK 2.x course providers publish the waypoint VMG only as
+    // performance.velocityMadeGoodToWaypoint / navigation.course.calcValues.
+    // velocityMadeGood. Both land on the route vmg, never on vmgWind.
+    View d;
+    const char *j = "{\"updates\":[{\"values\":["
+                    "{\"path\":\"performance.velocityMadeGoodToWaypoint\",\"value\":-0.65}"
+                    "]}]}";
+    TEST_ASSERT_EQUAL(1, sk::applyDelta(j, strlen(j), d));
+    TEST_ASSERT_FLOAT_WITHIN(0.001, -0.65, d.vmg);
+    TEST_ASSERT_TRUE(isnan(d.vmgWind));
+    View e;
+    const char *k = "{\"updates\":[{\"values\":["
+                    "{\"path\":\"navigation.course.calcValues.velocityMadeGood\",\"value\":1.25}"
+                    "]}]}";
+    TEST_ASSERT_EQUAL(1, sk::applyDelta(k, strlen(k), e));
+    TEST_ASSERT_FLOAT_WITHIN(0.001, 1.25, e.vmg);
+    TEST_ASSERT_TRUE(isnan(e.vmgWind));
+}
+
 static void test_parses_current() {
     View d;
     const char *j = "{\"updates\":[{\"values\":["
@@ -853,6 +873,7 @@ int main(int, char **) {
     RUN_TEST(test_parses_rudder_angle);
     RUN_TEST(test_parses_vmg_performance_path);
     RUN_TEST(test_vmg_split_distinct_fields);
+    RUN_TEST(test_parses_vmg_waypoint_v2_paths);
     RUN_TEST(test_parses_current);
     RUN_TEST(test_great_circle_aliases_route);
     RUN_TEST(test_apstate_truncates_safely);
