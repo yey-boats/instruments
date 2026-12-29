@@ -52,6 +52,14 @@ uint32_t effective_window(uint32_t window_s, uint32_t max_window_s);
 // False (lo/hi untouched) when there is no finite value.
 bool auto_range(const float *v, int n, double &lo, double &hi);
 
+// Window statistics over display values (NaN = gap): average, minimum and
+// maximum of the finite points. `circular` (degrees) uses the circular mean
+// and reports min/max as the furthest swing either side of it, so a wind
+// shifting 350 -> 10 gives avg 0, min 350, max 10 rather than 180 / 10 / 350.
+// Circular results keep the input convention: signed (-180, 180] when any
+// input is negative, else [0, 360). False when there is no finite value.
+bool window_stats(const float *v, int n, bool circular, double &avg, double &mn, double &mx);
+
 // ISO-8601 UTC timestamp ("2026-11-15T20:11:50.339Z", fraction optional, 'Z'
 // or +hh:mm offset) -> epoch milliseconds.
 bool parse_iso8601_ms(const char *s, int64_t &epoch_ms);

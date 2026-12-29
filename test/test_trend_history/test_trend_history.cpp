@@ -352,6 +352,35 @@ void test_parse_response_rows() {
     TEST_ASSERT_EQUAL_INT(1, trend::parse_history_rows(d.as<JsonVariantConst>(), age, val, 1));
 }
 
+static void test_window_stats_linear() {
+    float v[] = {10, NAN, 14, 12};
+    double a, lo, hi;
+    TEST_ASSERT_TRUE(trend::window_stats(v, 4, false, a, lo, hi));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-6, 12.0, a);
+    TEST_ASSERT_DOUBLE_WITHIN(1e-6, 10.0, lo);
+    TEST_ASSERT_DOUBLE_WITHIN(1e-6, 14.0, hi);
+    float none[] = {NAN, NAN};
+    TEST_ASSERT_FALSE(trend::window_stats(none, 2, false, a, lo, hi));
+}
+
+static void test_window_stats_direction_across_north() {
+    float v[] = {350, 355, 5, 10};
+    double a, lo, hi;
+    TEST_ASSERT_TRUE(trend::window_stats(v, 4, true, a, lo, hi));
+    TEST_ASSERT_TRUE(a < 1.0 || a > 359.0);  // ~0, not 180
+    TEST_ASSERT_DOUBLE_WITHIN(1e-3, 350.0, lo);
+    TEST_ASSERT_DOUBLE_WITHIN(1e-3, 10.0, hi);
+}
+
+static void test_window_stats_signed_angle_keeps_sign() {
+    float v[] = {-40, -50, -45};
+    double a, lo, hi;
+    TEST_ASSERT_TRUE(trend::window_stats(v, 3, true, a, lo, hi));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-3, -45.0, a);
+    TEST_ASSERT_DOUBLE_WITHIN(1e-3, -50.0, lo);
+    TEST_ASSERT_DOUBLE_WITHIN(1e-3, -40.0, hi);
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_parse_window);
@@ -375,5 +404,8 @@ int main(int, char **) {
     RUN_TEST(test_iso8601);
     RUN_TEST(test_history_query);
     RUN_TEST(test_parse_response_rows);
+    RUN_TEST(test_window_stats_linear);
+    RUN_TEST(test_window_stats_direction_across_north);
+    RUN_TEST(test_window_stats_signed_angle_keeps_sign);
     return UNITY_END();
 }

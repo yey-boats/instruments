@@ -31,6 +31,7 @@ EXPECTED = {
     "waveshare-touch-lcd-7b_1024x600": "landscape-1024x600",
     "waveshare-knob-1_8": "round-360",
     "waveshare-touch-lcd-1_28": "round-360",
+    "zectrix-note4c": "landscape-400x300",
     "harness-s3-devkitc": "square-480",
 }
 

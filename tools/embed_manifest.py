@@ -5,7 +5,8 @@ Usage:
     python3 tools/embed_manifest.py            # every class (what CI checks)
     python3 tools/embed_manifest.py <class>... # just these
 
-    class: square-480, landscape-800x480, landscape-1024x600, round-360
+    class: square-480, landscape-800x480, landscape-1024x600, round-360,
+    landscape-400x300
 
 For each class writes two headers, both AUTO-GENERATED from the same
 capability JSON (midl/schemas/gen/yb-midl-capabilities.<class>.json) so they

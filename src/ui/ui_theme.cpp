@@ -13,7 +13,14 @@ Palette theme = palettes::night;
 static const char *s_theme_id = "night";
 
 static void apply(const Palette &p, const char *id) {
+#if defined(YEYBOATS_EPAPER)
+    // Reflective four-colour e-paper: dark grounds and colour gradients have
+    // no meaning there, so every theme draws with the high-contrast inks.
+    (void)p;
+    theme = palettes::epaper;
+#else
     theme = p;
+#endif
     s_theme_id = id;
 }
 

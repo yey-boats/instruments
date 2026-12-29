@@ -29,10 +29,14 @@
 
 #include "midl_render.h"
 
-#include "midl_solve.h"  // midl::solve_screen, PlacementSet, SolveStatus, SOLVE_OK
-#include "ui_layouts.h"  // ui::layouts::create_freeform, update_freeform, ScreenVariantSpec, Rect
-#include "ui_screens.h"  // ui::Screen, register_screen, replace_screen, MAX_SCREENS
+#include "midl_limits.h"  // midl_gen::CLASS_ID: this build's display class
+#include "board_pins.h"   // LCD_W/LCD_H: layouts solve against the real panel
+#include "midl_solve.h"   // midl::solve_screen, PlacementSet, SolveStatus, SOLVE_OK
+#include "ui_layouts.h"   // ui::layouts::create_freeform, update_freeform, ScreenVariantSpec, Rect
+#include "ui_screens.h"   // ui::Screen, register_screen, replace_screen, MAX_SCREENS
 #include "midl_validate.h"         // MAX_SCREENS admitted by POST /api/midl/config
+#include "view_average.h"          // boat::display_view
+#include "epaper_status.h"         // content_height: room for the e-paper status strip
 #include "signalk.h"               // boat::current_view, boat::View, sk::dynamicStore
 #include "widget_data_resolver.h"  // widget_data::resolve_numeric (dynamic-path fallback)
 #include "net.h"                   // net::logf
@@ -163,7 +167,7 @@ template <size_t N> static void midl_refresh_n() {
     MidlScreenArena &a = s_arenas[N];
     if (!a.live || !a.root) return;
     boat::View d;
-    boat::current_view(d);
+    boat::display_view(d);  // window average on slow e-paper
     ui::layouts::update_freeform(a.root, a.spec, d);
 }
 
@@ -210,7 +214,9 @@ static bool build_screen_into(JsonVariantConst screen_obj, const char *id, MidlS
 
     // --- Solve layout ---
     midl::PlacementSet placements;
-    midl::SolveStatus st = midl::solve_screen(screen_obj["layout"], {0, 0, 480, 480}, placements);
+    midl::SolveStatus st =
+        midl::solve_screen(midl::select_layout(screen_obj, midl_gen::CLASS_ID),
+                           {0, 0, LCD_W, epaper_status::content_height()}, placements);
     if (st != midl::SOLVE_OK) {
         net::logf("[midl-render] solve_screen failed: status=%d", (int)st);
         return false;
@@ -327,7 +333,9 @@ static size_t count_buildable_screens(JsonArrayConst screens) {
         if (usable >= MIDL_SLOTS) break;
         if (!sv.is<JsonObjectConst>()) continue;
         midl::PlacementSet placements;
-        midl::SolveStatus st = midl::solve_screen(sv["layout"], {0, 0, 480, 480}, placements);
+        midl::SolveStatus st =
+            midl::solve_screen(midl::select_layout(sv, midl_gen::CLASS_ID),
+                               {0, 0, LCD_W, epaper_status::content_height()}, placements);
         if (st == midl::SOLVE_OK && placements.count > 0) ++usable;
     }
     return usable;
@@ -371,7 +379,7 @@ static MidlScreenArena *zoom_arena() {
 static void zoom_refresh() {
     if (!s_zoom_arena || !s_zoom_arena->live || !s_zoom_arena->root) return;
     boat::View d;
-    boat::current_view(d);
+    boat::display_view(d);  // window average on slow e-paper
     ui::layouts::update_freeform(s_zoom_arena->root, s_zoom_arena->spec, d);
 }
 static void zoom_collect(sk::SubscriptionSet &out) {
@@ -497,7 +505,7 @@ static void zoom_to_fullscreen(const MetricBinding &m) {
 
     // One full-screen rect: the fullscreen composites (windrose/autopilot/
     // windsteer) and the hero-number numeric painter both key on w>=400 && h>=400.
-    za->rects[0] = {0, 0, 480, 480};
+    za->rects[0] = {0, 0, LCD_W, epaper_status::content_height()};
 
     strncpy(za->screen_id, ZOOM_SCREEN_ID, STR_CAP - 1);
     strncpy(za->screen_title, "Zoom", STR_CAP - 1);
