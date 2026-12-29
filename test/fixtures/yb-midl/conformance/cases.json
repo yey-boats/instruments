@@ -279,6 +279,284 @@
     "backfill": true
    }
   },
+  "landscape-400x300": {
+   "midl": "1.0.0",
+   "board": "zectrix-note4c",
+   "maxMarkersPerDial": 12,
+   "classes": [
+    {
+     "id": "landscape-400x300",
+     "width": 400,
+     "height": 300,
+     "maxTiles": 6,
+     "maxDepth": 3,
+     "presets": [
+      "full",
+      "hero-split"
+     ],
+     "elements": [
+      "single-value",
+      "text",
+      "gauge",
+      "bar",
+      "compass",
+      "windrose",
+      "trend",
+      "autopilot",
+      "button",
+      "clinometer",
+      "windsteer"
+     ]
+    }
+   ],
+   "elements": [
+    {
+     "type": "single-value",
+     "bindings": [
+      "value"
+     ],
+     "attrs": [
+      "title",
+      "format",
+      "size",
+      "unit",
+      "color",
+      "side"
+     ]
+    },
+    {
+     "type": "text",
+     "bindings": [
+      "value"
+     ],
+     "attrs": [
+      "title",
+      "size",
+      "color"
+     ]
+    },
+    {
+     "type": "gauge",
+     "bindings": [
+      "value"
+     ],
+     "attrs": [
+      "title",
+      "size",
+      "unit",
+      "color",
+      "range",
+      "zones",
+      "center"
+     ]
+    },
+    {
+     "type": "bar",
+     "bindings": [
+      "value"
+     ],
+     "attrs": [
+      "title",
+      "size",
+      "unit",
+      "color",
+      "range",
+      "zones",
+      "center"
+     ]
+    },
+    {
+     "type": "compass",
+     "bindings": [
+      "value",
+      "dir"
+     ],
+     "attrs": [
+      "title",
+      "size",
+      "color",
+      "sectors",
+      "hull",
+      "shape"
+     ],
+     "glyphs": [
+      "triangle",
+      "diamond",
+      "circle",
+      "bar",
+      "cross",
+      "chevron_in",
+      "chevron_out",
+      "chevron_left",
+      "chevron_right",
+      "chevron_double"
+     ]
+    },
+    {
+     "type": "windrose",
+     "bindings": [
+      "value",
+      "dir"
+     ],
+     "attrs": [
+      "title",
+      "format",
+      "size",
+      "unit",
+      "color",
+      "side",
+      "sectors",
+      "hull",
+      "shape"
+     ],
+     "glyphs": [
+      "triangle",
+      "diamond",
+      "circle",
+      "bar",
+      "cross",
+      "chevron_in",
+      "chevron_out",
+      "chevron_left",
+      "chevron_right",
+      "chevron_double"
+     ]
+    },
+    {
+     "type": "trend",
+     "bindings": [
+      "value"
+     ],
+     "attrs": [
+      "title",
+      "format",
+      "size",
+      "unit",
+      "color",
+      "range",
+      "history"
+     ]
+    },
+    {
+     "type": "autopilot",
+     "bindings": [
+      "value"
+     ],
+     "attrs": [
+      "title",
+      "size",
+      "color"
+     ]
+    },
+    {
+     "type": "button",
+     "bindings": [],
+     "attrs": [
+      "title",
+      "size",
+      "color"
+     ]
+    },
+    {
+     "type": "clinometer",
+     "bindings": [
+      "value"
+     ],
+     "attrs": [
+      "title",
+      "format",
+      "size",
+      "unit",
+      "color",
+      "zones",
+      "range"
+     ]
+    },
+    {
+     "type": "windsteer",
+     "bindings": [
+      "value",
+      "dir"
+     ],
+     "attrs": [
+      "title",
+      "format",
+      "size",
+      "unit",
+      "color",
+      "side",
+      "sectors",
+      "hull",
+      "shape"
+     ],
+     "glyphs": [
+      "triangle",
+      "diamond",
+      "circle",
+      "bar",
+      "cross",
+      "chevron_in",
+      "chevron_out",
+      "chevron_left",
+      "chevron_right",
+      "chevron_double"
+     ]
+    }
+   ],
+   "sources": [
+    "signalk",
+    "local",
+    "const"
+   ],
+   "actionKinds": [
+    "nav",
+    "command",
+    "put"
+   ],
+   "presets": [
+    "full",
+    "hero-split"
+   ],
+   "glyphs": [
+    "triangle",
+    "diamond",
+    "circle",
+    "bar",
+    "cross",
+    "chevron_in",
+    "chevron_out",
+    "chevron_left",
+    "chevron_right",
+    "chevron_double"
+   ],
+   "themes": [
+    "day",
+    "night",
+    "high-contrast",
+    "red-night",
+    "classic",
+    "sun"
+   ],
+   "fonts": [
+    14,
+    20,
+    28,
+    48
+   ],
+   "history": {
+    "points": 100,
+    "maxSeries": 2,
+    "maxWindowS": 86400,
+    "windows": [
+     "10m",
+     "30m",
+     "1h",
+     "6h",
+     "24h"
+    ],
+    "backfill": true
+   }
+  },
   "landscape-800x480": {
    "midl": "1.0.0",
    "board": "waveshare-touch-lcd-4_3",
@@ -5728,6 +6006,140 @@
    }
   },
   {
+   "name": "library-anchor-watch-landscape-400x300",
+   "targetClass": "landscape-400x300",
+   "manifestOverrides": {},
+   "doc": {
+    "midl": "1.0.0",
+    "meta": {
+     "title": "Anchor Watch",
+     "description": "Depth below transducer, heading and anchor status while at anchor.",
+     "useCase": "Riding at anchor and watching depth and swing.",
+     "agentNotes": "Choose when the user is anchored or asks about depth, swing or anchor watch.",
+     "tags": [
+      "anchor",
+      "depth",
+      "anchorage",
+      "watch"
+     ]
+    },
+    "screens": [
+     {
+      "id": "anchor",
+      "meta": {
+       "title": "Anchor",
+       "useCase": "Keep an anchor watch on depth and heading."
+      },
+      "elements": {
+       "depth": {
+        "type": "single-value",
+        "name": "DEPTH",
+        "format": {
+         "unit": "m"
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "environment.depth.belowTransducer"
+         }
+        }
+       },
+       "heading": {
+        "type": "compass",
+        "name": "HEADING",
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "navigation.headingTrue"
+         },
+         "dir": {
+          "kind": "signalk",
+          "path": "navigation.headingTrue"
+         }
+        }
+       },
+       "status": {
+        "type": "text",
+        "name": "STATE",
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "navigation.state"
+         }
+        }
+       }
+      },
+      "layout": {
+       "flow": "row",
+       "children": [
+        {
+         "element": "depth"
+        },
+        {
+         "flow": "col",
+         "children": [
+          {
+           "element": "heading"
+          },
+          {
+           "element": "status"
+          }
+         ]
+        }
+       ]
+      },
+      "variants": [
+       {
+        "class": "square-480",
+        "layout": {
+         "flow": "row",
+         "children": [
+          {
+           "element": "depth"
+          },
+          {
+           "flow": "col",
+           "children": [
+            {
+             "element": "heading"
+            },
+            {
+             "element": "status"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "class": "round-360",
+        "layout": {
+         "rows": 2,
+         "cols": 2,
+         "cells": [
+          {
+           "element": "depth",
+           "colSpan": 2
+          },
+          {
+           "element": "heading"
+          },
+          {
+           "element": "status"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "ok": true,
+    "paths": []
+   }
+  },
+  {
    "name": "library-electrical-square-480",
    "targetClass": "square-480",
    "manifestOverrides": {},
@@ -6240,6 +6652,176 @@
   {
    "name": "library-electrical-round-360",
    "targetClass": "round-360",
+   "manifestOverrides": {},
+   "doc": {
+    "midl": "1.0.0",
+    "meta": {
+     "title": "Electrical",
+     "description": "Battery state of charge, bus voltage, charge current and a solar trend.",
+     "useCase": "Watching the house bank and charging at anchor or under way.",
+     "agentNotes": "Choose when the user asks about batteries, charge, voltage, solar or power.",
+     "tags": [
+      "electrical",
+      "battery",
+      "power",
+      "solar"
+     ]
+    },
+    "screens": [
+     {
+      "id": "power",
+      "meta": {
+       "title": "Power",
+       "useCase": "Monitor the house bank and charging."
+      },
+      "elements": {
+       "soc": {
+        "type": "bar",
+        "name": "SOC",
+        "format": {
+         "unit": "%",
+         "decimals": 0
+        },
+        "style": {
+         "range": [
+          0,
+          100
+         ],
+         "zones": [
+          {
+           "lt": 20,
+           "color": "bad"
+          },
+          {
+           "lt": 50,
+           "color": "warn"
+          },
+          {
+           "lt": 101,
+           "color": "good"
+          }
+         ]
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "electrical.batteries.house.capacity.stateOfCharge"
+         }
+        }
+       },
+       "volts": {
+        "type": "gauge",
+        "name": "VOLTS",
+        "format": {
+         "unit": "V",
+         "decimals": 1
+        },
+        "style": {
+         "range": [
+          10,
+          15
+         ],
+         "zones": [
+          {
+           "lt": 11.5,
+           "color": "bad"
+          },
+          {
+           "lt": 12.2,
+           "color": "warn"
+          },
+          {
+           "lt": 15,
+           "color": "good"
+          }
+         ]
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "electrical.batteries.house.voltage"
+         }
+        }
+       },
+       "solar": {
+        "type": "trend",
+        "name": "SOLAR",
+        "format": {
+         "unit": "W"
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "electrical.solar.0.panelPower"
+         }
+        }
+       },
+       "amps": {
+        "type": "single-value",
+        "name": "CURRENT",
+        "format": {
+         "unit": "A"
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "electrical.batteries.house.current"
+         }
+        }
+       }
+      },
+      "layout": {
+       "rows": 2,
+       "cols": 2,
+       "cells": [
+        {
+         "element": "soc"
+        },
+        {
+         "element": "volts"
+        },
+        {
+         "element": "solar"
+        },
+        {
+         "element": "amps"
+        }
+       ]
+      },
+      "variants": [
+       {
+        "class": "square-480",
+        "layout": {
+         "rows": 2,
+         "cols": 2,
+         "cells": [
+          {
+           "element": "soc"
+          },
+          {
+           "element": "volts"
+          },
+          {
+           "element": "solar"
+          },
+          {
+           "element": "amps"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "ok": true,
+    "paths": []
+   }
+  },
+  {
+   "name": "library-electrical-landscape-400x300",
+   "targetClass": "landscape-400x300",
    "manifestOverrides": {},
    "doc": {
     "midl": "1.0.0",
@@ -7176,6 +7758,198 @@
    }
   },
   {
+   "name": "library-engine-systems-landscape-400x300",
+   "targetClass": "landscape-400x300",
+   "manifestOverrides": {},
+   "doc": {
+    "midl": "1.0.0",
+    "meta": {
+     "title": "Engine & Systems",
+     "description": "Engine RPM and coolant temperature gauges, fuel level and oil pressure.",
+     "useCase": "Motoring or monitoring the engine and tanks.",
+     "agentNotes": "Choose when the user asks about the engine, RPM, temperature, fuel or oil.",
+     "tags": [
+      "engine",
+      "systems",
+      "motor",
+      "fuel"
+     ]
+    },
+    "screens": [
+     {
+      "id": "engine",
+      "meta": {
+       "title": "Engine",
+       "useCase": "Keep an eye on the engine while motoring."
+      },
+      "elements": {
+       "rpm": {
+        "type": "gauge",
+        "name": "RPM",
+        "format": {
+         "unit": "rpm",
+         "decimals": 0
+        },
+        "style": {
+         "range": [
+          0,
+          3600
+         ],
+         "zones": [
+          {
+           "lt": 600,
+           "color": "warn"
+          },
+          {
+           "lt": 3000,
+           "color": "good"
+          },
+          {
+           "lt": 3601,
+           "color": "bad"
+          }
+         ]
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "propulsion.main.revolutions"
+         }
+        }
+       },
+       "temp": {
+        "type": "gauge",
+        "name": "COOLANT",
+        "format": {
+         "unit": "degC",
+         "decimals": 0
+        },
+        "style": {
+         "range": [
+          0,
+          130
+         ],
+         "zones": [
+          {
+           "lt": 60,
+           "color": "warn"
+          },
+          {
+           "lt": 100,
+           "color": "good"
+          },
+          {
+           "lt": 130,
+           "color": "bad"
+          }
+         ]
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "propulsion.main.temperature"
+         }
+        }
+       },
+       "fuel": {
+        "type": "bar",
+        "name": "FUEL",
+        "format": {
+         "unit": "%",
+         "decimals": 0
+        },
+        "style": {
+         "range": [
+          0,
+          100
+         ],
+         "zones": [
+          {
+           "lt": 20,
+           "color": "bad"
+          },
+          {
+           "lt": 40,
+           "color": "warn"
+          },
+          {
+           "lt": 101,
+           "color": "good"
+          }
+         ]
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "tanks.fuel.0.currentLevel"
+         }
+        }
+       },
+       "oil": {
+        "type": "single-value",
+        "name": "OIL",
+        "format": {
+         "unit": "bar",
+         "decimals": 1
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "propulsion.main.oilPressure"
+         }
+        }
+       }
+      },
+      "layout": {
+       "rows": 2,
+       "cols": 2,
+       "cells": [
+        {
+         "element": "rpm"
+        },
+        {
+         "element": "temp"
+        },
+        {
+         "element": "fuel"
+        },
+        {
+         "element": "oil"
+        }
+       ]
+      },
+      "variants": [
+       {
+        "class": "square-480",
+        "layout": {
+         "rows": 2,
+         "cols": 2,
+         "cells": [
+          {
+           "element": "rpm"
+          },
+          {
+           "element": "temp"
+          },
+          {
+           "element": "fuel"
+          },
+          {
+           "element": "oil"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "ok": true,
+    "paths": []
+   }
+  },
+  {
    "name": "library-navigation-square-480",
    "targetClass": "square-480",
    "manifestOverrides": {},
@@ -7595,6 +8369,145 @@
   {
    "name": "library-navigation-round-360",
    "targetClass": "round-360",
+   "manifestOverrides": {},
+   "doc": {
+    "midl": "1.0.0",
+    "meta": {
+     "title": "Navigation",
+     "description": "Course to the next waypoint — distance, bearing, COG and cross-track error.",
+     "useCase": "Making a passage toward a waypoint or destination.",
+     "agentNotes": "Choose when the user asks about course, next waypoint, ETA or how far to go.",
+     "tags": [
+      "navigation",
+      "course",
+      "waypoint",
+      "passage"
+     ]
+    },
+    "screens": [
+     {
+      "id": "nav",
+      "meta": {
+       "title": "Course",
+       "useCase": "Watch progress toward the active waypoint."
+      },
+      "elements": {
+       "dtw": {
+        "type": "single-value",
+        "name": "DTW",
+        "format": {
+         "unit": "nm",
+         "decimals": 1
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "navigation.courseGreatCircle.nextPoint.distance"
+         }
+        }
+       },
+       "btw": {
+        "type": "single-value",
+        "name": "BTW",
+        "format": {
+         "unit": "deg",
+         "decimals": 0
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "navigation.courseGreatCircle.nextPoint.bearingTrue"
+         }
+        }
+       },
+       "cog": {
+        "type": "compass",
+        "name": "COG",
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "navigation.courseOverGroundTrue"
+         },
+         "dir": {
+          "kind": "signalk",
+          "path": "navigation.courseOverGroundTrue"
+         }
+        }
+       },
+       "xte": {
+        "type": "bar",
+        "name": "XTE",
+        "format": {
+         "unit": "nm",
+         "decimals": 2
+        },
+        "style": {
+         "range": [
+          -0.2,
+          0.2
+         ],
+         "center": 0
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "navigation.courseGreatCircle.crossTrackError"
+         }
+        }
+       }
+      },
+      "layout": {
+       "rows": 2,
+       "cols": 2,
+       "cells": [
+        {
+         "element": "dtw"
+        },
+        {
+         "element": "btw"
+        },
+        {
+         "element": "cog"
+        },
+        {
+         "element": "xte"
+        }
+       ]
+      },
+      "variants": [
+       {
+        "class": "square-480",
+        "layout": {
+         "rows": 2,
+         "cols": 2,
+         "cells": [
+          {
+           "element": "dtw"
+          },
+          {
+           "element": "btw"
+          },
+          {
+           "element": "cog"
+          },
+          {
+           "element": "xte"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "ok": true,
+    "paths": []
+   }
+  },
+  {
+   "name": "library-navigation-landscape-400x300",
+   "targetClass": "landscape-400x300",
    "manifestOverrides": {},
    "doc": {
     "midl": "1.0.0",
@@ -8216,6 +9129,127 @@
    }
   },
   {
+   "name": "library-racing-vmg-landscape-400x300",
+   "targetClass": "landscape-400x300",
+   "manifestOverrides": {},
+   "doc": {
+    "midl": "1.0.0",
+    "meta": {
+     "title": "Racing / VMG",
+     "description": "Apparent-wind rose, a VMG trend, autopilot state and a tack button.",
+     "useCase": "Performance sailing and racing — chasing VMG and managing tacks.",
+     "agentNotes": "Choose when the user is racing or asks about VMG, performance or tacking.",
+     "tags": [
+      "racing",
+      "vmg",
+      "performance",
+      "sailing"
+     ]
+    },
+    "screens": [
+     {
+      "id": "race",
+      "meta": {
+       "title": "Race",
+       "useCase": "Optimize VMG and manage the autopilot while racing."
+      },
+      "elements": {
+       "wind": {
+        "type": "windrose",
+        "name": "WIND",
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "environment.wind.speedApparent"
+         },
+         "dir": {
+          "kind": "signalk",
+          "path": "environment.wind.angleApparent"
+         }
+        }
+       },
+       "vmg": {
+        "type": "trend",
+        "name": "VMG",
+        "format": {
+         "unit": "kn"
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "performance.velocityMadeGood"
+         }
+        }
+       },
+       "ap": {
+        "type": "autopilot",
+        "name": "PILOT",
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "steering.autopilot.state"
+         }
+        }
+       },
+       "tack": {
+        "type": "button",
+        "name": "TACK",
+        "action": {
+         "kind": "command",
+         "target": "steering.autopilot.tack"
+        }
+       }
+      },
+      "layout": {
+       "rows": 2,
+       "cols": 2,
+       "cells": [
+        {
+         "element": "wind"
+        },
+        {
+         "element": "vmg"
+        },
+        {
+         "element": "ap"
+        },
+        {
+         "element": "tack"
+        }
+       ]
+      },
+      "variants": [
+       {
+        "class": "square-480",
+        "layout": {
+         "rows": 2,
+         "cols": 2,
+         "cells": [
+          {
+           "element": "wind"
+          },
+          {
+           "element": "vmg"
+          },
+          {
+           "element": "ap"
+          },
+          {
+           "element": "tack"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "ok": true,
+    "paths": []
+   }
+  },
+  {
    "name": "library-wind-steering-square-480",
    "targetClass": "square-480",
    "manifestOverrides": {},
@@ -8656,6 +9690,152 @@
   {
    "name": "library-wind-steering-round-360",
    "targetClass": "round-360",
+   "manifestOverrides": {},
+   "doc": {
+    "midl": "1.0.0",
+    "meta": {
+     "title": "Wind & Steering",
+     "description": "Apparent-wind rose with SOG and heading for upwind steering.",
+     "useCase": "Trimming and steering upwind on a beat.",
+     "agentNotes": "Choose when the user is sailing upwind or asks about wind angle / VMG.",
+     "tags": [
+      "sailing",
+      "upwind",
+      "wind",
+      "steering"
+     ]
+    },
+    "screens": [
+     {
+      "id": "dash",
+      "meta": {
+       "title": "Wind",
+       "useCase": "Read wind angle and speed while steering."
+      },
+      "elements": {
+       "wind": {
+        "type": "windrose",
+        "name": "WIND",
+        "meta": {
+         "description": "Apparent wind angle and speed."
+        },
+        "format": {
+         "unit": "kn",
+         "decimals": 1
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "environment.wind.speedApparent"
+         },
+         "dir": {
+          "kind": "signalk",
+          "path": "environment.wind.angleApparent"
+         }
+        }
+       },
+       "sog": {
+        "type": "single-value",
+        "name": "SOG",
+        "format": {
+         "unit": "kn",
+         "decimals": 1
+        },
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "navigation.speedOverGround"
+         }
+        }
+       },
+       "hdg": {
+        "type": "compass",
+        "name": "HDG",
+        "bindings": {
+         "value": {
+          "kind": "signalk",
+          "path": "navigation.headingTrue"
+         },
+         "dir": {
+          "kind": "signalk",
+          "path": "navigation.headingTrue"
+         }
+        }
+       }
+      },
+      "layout": {
+       "flow": "row",
+       "children": [
+        {
+         "element": "wind"
+        },
+        {
+         "flow": "col",
+         "children": [
+          {
+           "element": "sog"
+          },
+          {
+           "element": "hdg"
+          }
+         ]
+        }
+       ]
+      },
+      "variants": [
+       {
+        "class": "square-480",
+        "layout": {
+         "flow": "row",
+         "children": [
+          {
+           "element": "wind"
+          },
+          {
+           "flow": "col",
+           "children": [
+            {
+             "element": "sog"
+            },
+            {
+             "element": "hdg"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "class": "round-360",
+        "layout": {
+         "rows": 2,
+         "cols": 2,
+         "cells": [
+          {
+           "element": "wind",
+           "colSpan": 2
+          },
+          {
+           "element": "sog"
+          },
+          {
+           "element": "hdg"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "ok": true,
+    "paths": []
+   }
+  },
+  {
+   "name": "library-wind-steering-landscape-400x300",
+   "targetClass": "landscape-400x300",
    "manifestOverrides": {},
    "doc": {
     "midl": "1.0.0",

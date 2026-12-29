@@ -41,7 +41,8 @@ import sys
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 
-VALID_CLASSES = ("square-480", "landscape-800x480", "landscape-1024x600", "round-360")
+VALID_CLASSES = ("square-480", "landscape-800x480", "landscape-1024x600", "round-360",
+                 "landscape-400x300")
 DELIMITER = "midljson"
 KINDS_HEADER = os.path.join(REPO_ROOT, "include", "midl_kinds.h")
 
