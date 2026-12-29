@@ -6,10 +6,12 @@ name: midl bump
 # "chore: bump midl to <sha>" on branch chore/midl-bump. No-op when the
 # submodule is already at midl main.
 #
-# A PR opened with the default GITHUB_TOKEN does not trigger the CI workflow
-# (GitHub rule). Set the repository secret MIDL_BUMP_TOKEN (a fine-grained
-# token with contents + pull-requests write) to get CI on the bump PR;
-# without it, push an empty commit or re-run CI on the PR by hand.
+# Token: a short-lived one from Octo STS (https://github.com/octo-sts/app),
+# exchanged for this job's Actions OIDC token under the trust policy
+# .github/chainguard/midl-bump.sts.yaml (this repository, main, this file;
+# contents + pull_requests write). No stored secret. It is a GitHub App token,
+# so the bump PR also triggers CI, which the default GITHUB_TOKEN cannot.
+# The default GITHUB_TOKEN only reads.
 
 on:
   schedule:
@@ -17,8 +19,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  id-token: write  # Actions OIDC token for the Octo STS exchange
 
 concurrency:
   group: midl-bump
@@ -29,13 +31,19 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BRANCH: chore/midl-bump
-      GH_TOKEN: ${{ secrets.MIDL_BUMP_TOKEN || github.token }}
     steps:
+      - name: Short-lived token from Octo STS
+        id: octo-sts
+        uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
+        with:
+          scope: yey-boats/instruments
+          identity: midl-bump
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: recursive
           fetch-depth: 0
-          token: ${{ secrets.MIDL_BUMP_TOKEN || github.token }}
+          token: ${{ steps.octo-sts.outputs.token }}
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -48,6 +56,8 @@ jobs:
         run: make midl-latest
 
       - name: Commit, push, open or update the PR
+        env:
+          GH_TOKEN: ${{ steps.octo-sts.outputs.token }}
         run: |
           set -euo pipefail
           git add midl include/midl_gen test/fixtures/yb-midl
