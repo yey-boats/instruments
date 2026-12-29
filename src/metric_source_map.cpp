@@ -32,6 +32,11 @@ MetricSource path_to_source(const char *p) {
         return MetricSource::BTW_deg;
     if (strcmp(p, "navigation.courseRhumbline.crossTrackError") == 0) return MetricSource::XTE;
     if (strcmp(p, "navigation.courseRhumbline.velocityMadeGood") == 0) return MetricSource::VMG_kn;
+    // SignalK 2.x waypoint VMG (course provider); built-in route/steering bind
+    // the performance path (midl fix/vmg-waypoint-path).
+    if (strcmp(p, "performance.velocityMadeGoodToWaypoint") == 0) return MetricSource::VMG_kn;
+    if (strcmp(p, "navigation.course.calcValues.velocityMadeGood") == 0)
+        return MetricSource::VMG_kn;
     if (strcmp(p, "performance.velocityMadeGood") == 0) return MetricSource::VMGwind_kn;
     if (strcmp(p, "navigation.courseRhumbline.bearingTrackTrue") == 0) return MetricSource::CTS_deg;
     if (strcmp(p, "steering.rudderAngle") == 0) return MetricSource::Rudder_deg;
@@ -66,6 +71,20 @@ MetricSource path_to_source(const char *p) {
     if (strcmp(p, "propulsion.main.fuel.rate") == 0) return MetricSource::EngineFuelRate_lph;
     if (strcmp(p, "propulsion.main.runTime") == 0) return MetricSource::EngineHours_h;
     return MetricSource::None;
+}
+
+const char *const *alias_paths(MetricSource s) {
+    // Waypoint VMG: SignalK 2.x course providers publish it only under these
+    // two paths (same value); the canonical courseRhumbline path is the v1 one.
+    static const char *const kVmg[] = {"performance.velocityMadeGoodToWaypoint",
+                                       "navigation.course.calcValues.velocityMadeGood", nullptr};
+    static const char *const kNone[] = {nullptr};
+    switch (s) {
+    case MetricSource::VMG_kn:
+        return kVmg;
+    default:
+        return kNone;
+    }
 }
 
 }  // namespace ui::metric_map

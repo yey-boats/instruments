@@ -1,4 +1,5 @@
 #include "ui_layouts.h"
+#include "metric_source_map.h"  // alias_paths (subscription aliases)
 
 #include "layout.h"
 #include "midl_limits.h"  // midl::FirmwareLimits (spec-derived tile bound), budget caps
@@ -200,6 +201,9 @@ void collect_paths(const ScreenVariantSpec &spec, sk::SubscriptionSet &out) {
         const MetricBinding &m = spec.metrics[i];
         const char *p = source_to_path(m.source);
         if (p) out.add(p);
+        // Other paths that feed the same typed source (SignalK 2.x aliases).
+        for (const char *const *a = ui::metric_map::alias_paths(m.source); *a; ++a)
+            out.add(*a);
         // Dynamic-path binding: subscribe the RAW path so the PathStore is fed.
         if (!p && m.path && m.path[0]) out.add(m.path);
         // `bindings.dir` second source (dial pointer).

@@ -160,8 +160,13 @@ void applyValue(const char *path, JsonVariant val, boat::View &out, boat::FieldM
                strcmp(path, "navigation.courseGreatCircle.nextPoint.distance") == 0) {
         num(out.dtw, FI::Dtw);
     } else if (strcmp(path, "navigation.courseRhumbline.velocityMadeGood") == 0 ||
-               strcmp(path, "navigation.courseGreatCircle.velocityMadeGood") == 0) {
-        // VMG toward the next waypoint (route VMG). Kept on `vmg`.
+               strcmp(path, "navigation.courseGreatCircle.velocityMadeGood") == 0 ||
+               strcmp(path, "performance.velocityMadeGoodToWaypoint") == 0 ||
+               strcmp(path, "navigation.course.calcValues.velocityMadeGood") == 0) {
+        // VMG toward the next waypoint (route VMG). Kept on `vmg`. SignalK 2.x
+        // course providers publish it only as performance.velocityMadeGoodToWaypoint
+        // and navigation.course.calcValues.velocityMadeGood (same value); the
+        // courseRhumbline/GreatCircle aliases are the older v1 paths.
         num(out.vmg, FI::Vmg);
     } else if (strcmp(path, "performance.velocityMadeGood") == 0) {
         // Wind/polar VMG (made good to windward) — a DISTINCT metric from the
