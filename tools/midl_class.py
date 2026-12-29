@@ -14,7 +14,8 @@ check every env in platformio.ini.
 
 import re
 
-CLASSES = ("square-480", "landscape-800x480", "landscape-1024x600", "round-360")
+CLASSES = ("square-480", "landscape-800x480", "landscape-1024x600", "round-360",
+           "landscape-400x300")
 
 # BOARD_ID_<X> -> MIDL display class. Keep in sync with platformio.ini envs.
 BOARD_CLASS = {
@@ -41,6 +42,8 @@ DIM_CLASS = {
     (800, 480): "landscape-800x480",
     (1024, 600): "landscape-1024x600",
     (360, 360): "round-360",
+    # 4.2" e-paper (midl#65); no board env on main maps to it yet.
+    (400, 300): "landscape-400x300",
 }
 
 _BOARD_RE = re.compile(r"-D\s*BOARD_ID_(?!DEFINED\b)([A-Z0-9_]+)\b")
