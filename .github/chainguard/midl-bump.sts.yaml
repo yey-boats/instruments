@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/octo-sts/app/refs/heads/main/pkg/octosts/octosts.TrustPolicy.json
+#
+# Octo STS trust policy for the daily midl bump (.github/workflows/midl-bump.yml).
+# The workflow exchanges its Actions OIDC token for a short-lived token with
+# `identity: midl-bump`; nothing else can.
+#
+# - Only GitHub Actions tokens of this repository (yey-boats/instruments,
+#   repository_id 1248350630), on main, from that one workflow file.
+# - The subject accepts both GitHub forms: the name-only one this repository
+#   has today (created 2026-05-24, before immutable subject claims became the
+#   default) and the immutable one (owner 294721268, repo 1248350630) if it is
+#   switched on later. The repository_id claim pins the repository either way.
+# - Only what the job does: push chore/midl-bump (contents) and open or update
+#   its pull request (pull_requests). It never edits workflow files.
+issuer: https://token.actions.githubusercontent.com
+subject_pattern: "repo:yey-boats(@294721268)?/instruments(@1248350630)?:ref:refs/heads/main"
+claim_pattern:
+  repository_id: "1248350630"
+  ref: "refs/heads/main"
+  job_workflow_ref: "yey-boats/instruments/\\.github/workflows/midl-bump\\.yml@refs/heads/main"
+permissions:
+  contents: write
+  pull_requests: write
