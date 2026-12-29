@@ -267,6 +267,14 @@ void test_engine_paths_bridge_to_enum_sources() {
     // hit the typed enum bridge so the tiles read the fused Snapshot fields.
     using ui::metric_map::path_to_source;
     TEST_ASSERT_EQUAL(MetricSource::EngineRpm, path_to_source("propulsion.main.revolutions"));
+    // Waypoint VMG: v1 alias and the SignalK 2.x course-provider paths.
+    TEST_ASSERT_EQUAL(MetricSource::VMG_kn,
+                      path_to_source("navigation.courseRhumbline.velocityMadeGood"));
+    TEST_ASSERT_EQUAL(MetricSource::VMG_kn,
+                      path_to_source("performance.velocityMadeGoodToWaypoint"));
+    TEST_ASSERT_EQUAL(MetricSource::VMG_kn,
+                      path_to_source("navigation.course.calcValues.velocityMadeGood"));
+    TEST_ASSERT_EQUAL(MetricSource::VMGwind_kn, path_to_source("performance.velocityMadeGood"));
     TEST_ASSERT_EQUAL(MetricSource::EngineCoolant_C, path_to_source("propulsion.main.temperature"));
     TEST_ASSERT_EQUAL(MetricSource::EngineOilP_bar, path_to_source("propulsion.main.oilPressure"));
     TEST_ASSERT_EQUAL(MetricSource::EngineFuelRate_lph,

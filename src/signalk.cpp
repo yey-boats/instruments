@@ -157,6 +157,8 @@ static const char *const FULL_PATHS[] = {
     // keeps them distinct: courseRhumbline -> vmg (waypoint VMG),
     // performance.* -> vmgWind (wind VMG).
     "performance.velocityMadeGood",
+    // Waypoint VMG as SignalK 2.x course providers publish it (-> vmg).
+    "performance.velocityMadeGoodToWaypoint",
     // Rudder angle for the steering/wind-steer rudder gauge.
     "steering.rudderAngle",
     // Polar targets (optional; from a SignalK polar plugin). The wind-steer
