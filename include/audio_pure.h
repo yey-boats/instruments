@@ -69,12 +69,13 @@ inline const RegWrite *init_sequence(size_t &count) {
     return seq;
 }
 
-// 0..100 % mapped linearly in dB onto the DAC register: 100 -> 0 dB (0xBF),
-// 50 -> about -48 dB, 0 -> mute (0x00).
+// 0..100 % onto the DAC register, 0.5 dB per percent: 100 -> 0 dB (0xBF),
+// 70 -> -15 dB, 1 -> -49.5 dB, 0 -> mute (0x00). (A linear map over the
+// full -95.5 dB range left 60-70 % near inaudible on the bench.)
 inline uint8_t volume_reg(int pct) {
     if (pct <= 0) return 0;
     if (pct >= 100) return 0xBF;
-    return (uint8_t)((pct * 0xBF + 50) / 100);
+    return (uint8_t)(0xBF - (100 - pct));
 }
 
 // PGA gain in dB (0..30, 3 dB steps) -> register 0x14 value on MIC1.

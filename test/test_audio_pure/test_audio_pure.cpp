@@ -72,7 +72,9 @@ static void test_volume_mapping() {
     TEST_ASSERT_EQUAL_HEX8(0xBF, es8311::volume_reg(100));
     TEST_ASSERT_EQUAL_HEX8(0xBF, es8311::volume_reg(150));
     TEST_ASSERT_TRUE(es8311::volume_reg(50) > es8311::volume_reg(40));
-    TEST_ASSERT_EQUAL_HEX8(0x60, es8311::volume_reg(50));
+    TEST_ASSERT_EQUAL_HEX8(0x8D, es8311::volume_reg(50));  // -25 dB
+    TEST_ASSERT_EQUAL_HEX8(0xA1, es8311::volume_reg(70));  // -15 dB
+    TEST_ASSERT_EQUAL_HEX8(0x5C, es8311::volume_reg(1));   // -49.5 dB
 }
 
 static void test_pga_mapping() {
