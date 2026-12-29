@@ -65,14 +65,20 @@
 #define NFC_FD    7
 #define NFC_PWR   21    // held low: NFC postponed (owner decision 2026-11-15)
 
-// Audio (phase 3, not driven yet): I2S + codec power + amplifier.
+// Audio (instruments#138, src/audio_note4c.cpp): ES8311 at I2C 0x18 in
+// I2S slave mode, MCLK = 256 x 16 kHz from the ESP32. DIN/DOUT are seen from
+// the ESP32: DIN carries mic samples from the codec (ASDOUT), DOUT carries
+// speaker samples to it (DSDIN). The vendor firmware's config.h has DIN 16 /
+// DOUT 45; the earlier note here had them the other way round. `audio swap`
+// tries the other direction at run time for the bench check.
 #define I2S_MCLK  14
 #define I2S_BCLK  15
-#define I2S_DOUT  16
 #define I2S_LRCK  38
-#define I2S_DIN   45
-#define AUDIO_PWR 42
-#define AUDIO_AMP 46
+#define I2S_DIN   16
+#define I2S_DOUT  45
+#define AUDIO_PWR 42    // codec supply enable, active high
+#define AUDIO_AMP 46    // speaker amplifier enable, active high
+#define ES8311_ADDR 0x18
 
 // Paper-white UI by default; the dark themes render mostly black.
 #define YEYBOATS_DEFAULT_THEME "sun"

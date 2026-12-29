@@ -11,6 +11,7 @@
 #include <driver/gpio.h>
 
 #include "app_events.h"
+#include "beeper.h"
 #include "net.h"  // net::logf
 
 namespace board {
@@ -49,7 +50,7 @@ Capabilities capabilities() {
     c.backlight = BacklightKind::None;  // reflective panel
     c.touch = TouchKind::None;
     c.touch_calibration = false;
-    c.beeper = false;  // ES8311 speaker lands with the audio phase
+    c.beeper = true;  // ES8311 speaker (src/audio_note4c.cpp)
     c.nmea2000_can = false;
     c.sd_card = false;
     c.display_bus = DisplayBus::Spi;
@@ -146,7 +147,8 @@ void button_task(void *) {
                 // LED so the press is acknowledged at once.
                 digitalWrite(LED_STATUS, LOW);
                 led_off_ms = now + 120;
-                net::logf("[btn] %s -> %s", b.name, b.screen ? b.screen : "select");
+                net::logf("[btn] %s (GPIO%d) -> %s", b.name, b.pin, b.screen ? b.screen : "select");
+                beeper::beep_short(30);  // audible click (respects audible-alarms)
                 post(b);
             }
         }

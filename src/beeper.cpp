@@ -3,6 +3,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
+#include "audio.h"
 #include "board.h"
 #include "net.h"
 #include "storage.h"
@@ -15,8 +16,8 @@ constexpr const char *NS = "beep";
 
 bool s_audible = true;
 
-// Stub backend: no GPIO toggle. When a board with a beeper lands we
-// add a tone(pin, freq) or ledc PWM here, behind board::capabilities().
+// Backend: the I2S codec tone on the NOTE4C (src/audio_note4c.cpp); other
+// boards have no beeper and only log, behind board::capabilities().
 struct AlarmRequest {
     uint32_t on_ms;
     uint32_t off_ms;
@@ -28,10 +29,10 @@ TaskHandle_t s_task = nullptr;
 volatile uint32_t s_short_pending = 0;
 
 void hw_beep_on() {
-    // Backend hook. Sunton 4848S040 has no beeper - log only.
+    audio::tone_on(2000);  // no-op on boards without a codec
 }
 void hw_beep_off() {
-    // ditto
+    audio::tone_off();
 }
 
 void worker(void *) {

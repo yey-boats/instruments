@@ -39,6 +39,7 @@
 #include "source_nmea2000.h"
 #include "device_identity.h"
 #include "manager.h"
+#include "audio.h"
 #include "beeper.h"
 #include "autopilot.h"
 #include "board.h"
@@ -2709,6 +2710,7 @@ void setup() {
 #endif
 #if defined(BOARD_ID_ZECTRIX_NOTE4C)
     note4c::buttons_setup();  // posts to the app queue; must run after app::setup()
+    audio::setup();           // ES8311 on the shared I2C bus (Wire begun above)
     epaper_status::setup();   // bottom strip: links, live, battery
 #endif
     screenshot::setup();

@@ -38,6 +38,7 @@
 #include "board.h"
 #include "input_test.h"
 #include "manager.h"
+#include "audio.h"
 #include "beeper.h"
 #include "proto/proto.h"
 #include "autopilot.h"
@@ -1121,6 +1122,7 @@ bool dispatchCommand(const String &line) {
     if (manager::handleSerialCommand(line)) return true;
     if (web_pw_store::handleSerialCommand(line)) return true;
     if (beeper::handleSerialCommand(line)) return true;
+    if (audio::handleSerialCommand(line)) return true;
     if (autopilot::handleSerialCommand(line)) return true;
     if (s_extra && s_extra(line)) return true;
     return false;
@@ -1407,7 +1409,69 @@ static void load_log_prefs() {
     s_udp_log_tag[tl] = 0;
 }
 
+// `net-probe [host] [port]`: can this device reach a host? DNS lookup plus a
+// bare TCP connect, nothing sent (read-only; default yey.boats:443). Runs
+// on a one-shot task so a slow DNS/connect never blocks the console or the
+// BLE host task.
+namespace {
+struct ProbeArgs {
+    char host[64];
+    uint16_t port;
+};
+ProbeArgs s_probe_args;
+volatile bool s_probe_busy = false;
+
+void probe_task(void *) {
+    IPAddress ip;
+    const uint32_t t0 = millis();
+    const bool dns = WiFi.hostByName(s_probe_args.host, ip) == 1;
+    const uint32_t t_dns = millis() - t0;
+    if (!dns) {
+        logf("[probe] %s: DNS failed after %lu ms (wifi=%d)", s_probe_args.host,
+             (unsigned long)t_dns, (int)WiFi.status());
+    } else {
+        WiFiClient c;
+        const uint32_t t1 = millis();
+        const bool ok = c.connect(ip, s_probe_args.port, 5000) == 1;
+        logf("[probe] %s -> %s:%u: DNS %lu ms, TCP %s in %lu ms", s_probe_args.host,
+             ip.toString().c_str(), (unsigned)s_probe_args.port, (unsigned long)t_dns,
+             ok ? "connected" : "FAILED", (unsigned long)(millis() - t1));
+        c.stop();
+    }
+    s_probe_busy = false;
+    vTaskDelete(nullptr);
+}
+}  // namespace
+
 bool handleSerialCommand(const String &line) {
+    if (line == "net-probe" || line.startsWith("net-probe ")) {
+        if (s_probe_busy) {
+            logf("[probe] already running");
+            return true;
+        }
+        String rest = line.length() > 9 ? line.substring(9) : String("");
+        rest.trim();
+        String host = "yey.boats";
+        long port = 443;
+        if (rest.length()) {
+            const int sp = rest.indexOf(' ');
+            host = sp > 0 ? rest.substring(0, sp) : rest;
+            if (sp > 0) port = rest.substring(sp + 1).toInt();
+        }
+        if (port <= 0 || port > 65535 || host.length() >= (int)sizeof s_probe_args.host) {
+            logf("[probe] usage: net-probe [host] [port]");
+            return true;
+        }
+        strncpy(s_probe_args.host, host.c_str(), sizeof s_probe_args.host - 1);
+        s_probe_args.host[sizeof s_probe_args.host - 1] = 0;
+        s_probe_args.port = (uint16_t)port;
+        s_probe_busy = true;
+        if (xTaskCreatePinnedToCore(probe_task, "probe", 4096, nullptr, 1, nullptr, 0) != pdPASS) {
+            s_probe_busy = false;
+            logf("[probe] no task");
+        }
+        return true;
+    }
     // Log filter knobs. Both persist to NVS so the device boots back into
     // the operator-chosen state without needing the lab box to push it.
     if (line == "log-status") {
